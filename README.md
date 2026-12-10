@@ -16,6 +16,8 @@ npm install
 npm run dev
 ```
 
+Open `http://localhost:5179` in Chrome, Edge, or Brave.
+
 ## Verification
 
 ```bash
