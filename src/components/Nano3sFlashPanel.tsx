@@ -1,4 +1,12 @@
-import { useEffect, useState, type ChangeEvent } from "react";
+import {
+  Bluetooth,
+  CheckCircle2,
+  Download,
+  ShieldCheck,
+  Usb,
+  Zap,
+} from "lucide-react";
+import { useEffect, useState } from "react";
 import { inspectKdimg, type KdimgInfo } from "../lib/k230/kdimg";
 import {
   FALLBACK_NANO3S_RELEASE,
@@ -14,6 +22,10 @@ import {
   K230_VID,
   waitForUbootDevice,
 } from "../lib/k230/protocol";
+import { ConsolePanel } from "./ConsolePanel";
+import { FileDropzone } from "./FileDropzone";
+import { Nano3sSvg, type HardwareStatus } from "./HardwareArt";
+import { StepCard } from "./StepCard";
 
 interface Props {
   onOpenBle: () => void;
@@ -22,7 +34,6 @@ interface Props {
 export function Nano3sFlashPanel({ onOpenBle }: Props) {
   const [role, setRole] = useState<Nano3sImageRole>("mujina");
   const [release, setRelease] = useState<LatestNano3sRelease>(FALLBACK_NANO3S_RELEASE);
-  const [showGuide, setShowGuide] = useState(false);
 
   const [file, setFile] = useState<File | null>(null);
   const [kdimgInfo, setKdimgInfo] = useState<KdimgInfo | null>(null);
@@ -53,7 +64,9 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
     setAcceptWarnings(false);
     setFlashDone(false);
     setVerifyPct(0);
-    appendLog(`Inspecting ${selectedFile.name} (${(selectedFile.size / (1024 * 1024)).toFixed(2)} MiB)...`);
+    appendLog(
+      `Inspecting ${selectedFile.name} (${(selectedFile.size / (1024 * 1024)).toFixed(2)} MiB)...`
+    );
     try {
       const info = await inspectKdimg(
         selectedFile,
@@ -77,11 +90,6 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
     if (file) {
       void handleFile(file, nextRole);
     }
-  };
-
-  const onFileInput = (e: ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0] ?? null;
-    void handleFile(f);
   };
 
   const runUbootFlash = async (ubootDevice: USBDevice) => {
@@ -168,176 +176,278 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
     }
   };
 
-  const canFlash =
+  const imageValid =
     Boolean(file) &&
     Boolean(kdimgInfo) &&
     kdimgInfo!.problems.length === 0 &&
-    (kdimgInfo!.warnings.length === 0 || acceptWarnings) &&
-    !isBusy;
+    (kdimgInfo!.warnings.length === 0 || acceptWarnings);
+
+  const canFlash = imageValid && !isBusy;
+
+  const hwStatus: HardwareStatus = flashDone
+    ? "complete"
+    : verifyErr || (kdimgInfo && kdimgInfo.problems.length > 0)
+    ? "error"
+    : isBusy
+    ? "flashing"
+    : verifyPct > 0 && verifyPct < 100
+    ? "verifying"
+    : "idle";
 
   return (
-    <div className="card">
-      <div className="card-header">
-        <span>Avalon Nano 3S Full Flash (.kdimg • K230 WebUSB)</span>
-        <button className="btn" onClick={() => setShowGuide((s) => !s)}>
-          {showGuide ? "Hide Burn Mode Guide" : "Burn Mode & Zadig Guide"}
-        </button>
-      </div>
+    <div className="workbench">
+      <div className="workbench-main">
+        <div className="row-wrap" style={{ justifyContent: "space-between" }}>
+          <div className="segmented">
+            <button
+              type="button"
+              className={`segmented-btn ${role === "mujina" ? "active" : ""}`}
+              onClick={() => onRoleChange("mujina")}
+              disabled={isBusy}
+            >
+              Install Mujina (nano-mujina)
+            </button>
+            <button
+              type="button"
+              className={`segmented-btn ${role === "stock" ? "active" : ""}`}
+              onClick={() => onRoleChange("stock")}
+              disabled={isBusy}
+            >
+              Restore Canaan Stock
+            </button>
+          </div>
 
-      {showGuide && (
-        <div className="alert info">
-          <strong>Entering K230 USB Burn Mode (Unbrickable BootROM 29f1:0230):</strong>
-          <ol style={{ margin: "6px 0 0 18px", padding: 0 }}>
-            <li>Unplug the Wi-Fi USB dongle from the Nano 3S.</li>
-            <li>Connect a USB-A to USB-A data cable between your PC and the Nano 3S.</li>
-            <li>Hold the recessed button with a paperclip while plugging in the 28V DC power jack.</li>
-            <li>
-              <strong>Windows only (one-time):</strong> Use <strong>Zadig</strong> to install the{" "}
+          {role === "mujina" && release.kdimgUrl && (
+            <a
+              className="btn btn-sm"
+              href={release.kdimgUrl}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <Download size={14} />
+              Download {release.tag} .kdimg
+            </a>
+          )}
+        </div>
+
+        <StepCard
+          step="01"
+          title="Verify .kdimg Firmware"
+          subtitle="Validates header CRC32, partition SHA-256, and 256 MiB NAND bounds"
+          state={imageValid ? "done" : verifyErr ? "error" : "active"}
+          badge={
+            kdimgInfo?.known ? (
+              <span className="badge success">
+                <ShieldCheck size={12} /> {kdimgInfo.known.label}
+              </span>
+            ) : undefined
+          }
+        >
+          <FileDropzone
+            accept=".kdimg"
+            title={`Drop ${role === "mujina" ? "nano-mujina" : "Canaan stock"} .kdimg here`}
+            subtitle="All 11 SPI NAND partitions are verified locally before any byte is written"
+            fileInfo={file ? { name: file.name, sizeBytes: file.size } : null}
+            onFile={(f) => handleFile(f)}
+            onClear={() => {
+              setFile(null);
+              setKdimgInfo(null);
+              setVerifyErr(null);
+            }}
+            disabled={isBusy}
+            errorText={verifyErr}
+          />
+
+          {verifyPct > 0 && verifyPct < 100 && (
+            <div className="progress-wrap">
+              <div className="row-wrap" style={{ justifyContent: "space-between" }}>
+                <span>Verifying partition SHA-256 digests...</span>
+                <span>{verifyPct}%</span>
+              </div>
+              <div className="progress-track">
+                <div className="progress-fill active" style={{ width: `${verifyPct}%` }} />
+              </div>
+            </div>
+          )}
+
+          {kdimgInfo && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div className="row-wrap" style={{ justifyContent: "space-between" }}>
+                <span className="code-inline">
+                  Header v{kdimgInfo.headerVersion} • {kdimgInfo.chipInfo} • {kdimgInfo.boardInfo}
+                </span>
+                <span className="code-inline">
+                  SHA-256: {kdimgInfo.sha256.slice(0, 16)}...
+                </span>
+              </div>
+
+              {kdimgInfo.problems.length > 0 && (
+                <div className="alert error">
+                  {kdimgInfo.problems.map((p) => (
+                    <div key={p}>• {p}</div>
+                  ))}
+                </div>
+              )}
+
+              {kdimgInfo.warnings.length > 0 && (
+                <div className="alert warn">
+                  {kdimgInfo.warnings.map((w) => (
+                    <div key={w}>• {w}</div>
+                  ))}
+                  <label className="checkbox-line" style={{ marginTop: 6 }}>
+                    <input
+                      type="checkbox"
+                      checked={acceptWarnings}
+                      onChange={(e) => setAcceptWarnings(e.target.checked)}
+                    />
+                    I understand these warnings and want to flash this .kdimg anyway.
+                  </label>
+                </div>
+              )}
+
+              <details className="disclosure">
+                <summary>Inspect {kdimgInfo.parts.length} Partitions</summary>
+                <table className="table" style={{ marginTop: 8 }}>
+                  <thead>
+                    <tr>
+                      <th>Partition</th>
+                      <th>Offset</th>
+                      <th>Write Size</th>
+                      <th>Spare Erase</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {kdimgInfo.parts.map((p) => (
+                      <tr key={`${p.name}-${p.offset}`}>
+                        <td>{p.name}</td>
+                        <td>0x{p.offset.toString(16).padStart(8, "0")}</td>
+                        <td>{Math.round(p.writeSize / 1024)} KiB</td>
+                        <td>{p.eraseSize ? `${Math.round(p.eraseSize / 1024)} KiB` : "-"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </details>
+            </div>
+          )}
+        </StepCard>
+
+        <StepCard
+          step="02"
+          title="Prepare USB Burn Mode"
+          subtitle="Put the K230 BootROM (29f1:0230) into unbrickable USB burn mode"
+          state={imageValid ? "active" : "pending"}
+        >
+          <div className="grid-3">
+            <div className="spec-item">
+              <div className="spec-label">1. Dongle</div>
+              <div className="spec-val">Unplug Wi-Fi USB</div>
+            </div>
+            <div className="spec-item">
+              <div className="spec-label">2. Data Cable</div>
+              <div className="spec-val">USB-A to USB-A</div>
+            </div>
+            <div className="spec-item">
+              <div className="spec-label">3. Power On</div>
+              <div className="spec-val">Hold Pin + 28V DC</div>
+            </div>
+          </div>
+
+          <details className="disclosure">
+            <summary>Windows One-Time Driver Setup (Zadig WinUSB)</summary>
+            <div style={{ marginTop: 8, fontSize: 12, color: "var(--text-secondary)" }}>
+              On Windows, use <strong>Zadig</strong> to install the{" "}
               <span className="code-inline">WinUSB</span> driver for{" "}
-              <span className="code-inline">K230 USB Boot Device (29f1:0230)</span>.
-            </li>
-          </ol>
-        </div>
-      )}
-
-      <div className="row-actions">
-        <button
-          className={`btn ${role === "mujina" ? "btn-orange" : ""}`}
-          onClick={() => onRoleChange("mujina")}
-          disabled={isBusy}
-        >
-          Install Mujina (nano-mujina)
-        </button>
-        <button
-          className={`btn ${role === "stock" ? "btn-orange" : ""}`}
-          onClick={() => onRoleChange("stock")}
-          disabled={isBusy}
-        >
-          Restore Canaan Factory Stock
-        </button>
-      </div>
-
-      <div className="alert info">
-        {role === "mujina" ? (
-          <div className="row-actions" style={{ justifyContent: "space-between" }}>
-            <span>
-              Latest Mujina release: <strong>{release.releaseName}</strong> ({release.tag})
-            </span>
-            {release.kdimgUrl && (
-              <a className="btn btn-primary" href={release.kdimgUrl} target="_blank" rel="noreferrer">
-                Download {release.kdimgName ?? ".kdimg"}
-              </a>
-            )}
-          </div>
-        ) : (
-          <span>
-            Select Canaan&apos;s stock <span className="code-inline">.kdimg</span> (e.g.{" "}
-            <span className="code-inline">Avalon_Nano3s 04c84d3</span>) to restore factory firmware.
-          </span>
-        )}
-      </div>
-
-      <div className="field">
-        <label>Select .kdimg Firmware File</label>
-        <input type="file" accept=".kdimg" onChange={onFileInput} disabled={isBusy} />
-        {verifyPct > 0 && verifyPct < 100 && (
-          <span className="code-inline">Verifying SHA-256: {verifyPct}%</span>
-        )}
-      </div>
-
-      {verifyErr && <div className="alert error">{verifyErr}</div>}
-
-      {kdimgInfo && (
-        <div className="card" style={{ padding: 14 }}>
-          <div className="row-actions" style={{ justifyContent: "space-between" }}>
-            <strong>
-              {kdimgInfo.known ? `Verified: ${kdimgInfo.known.label}` : "Unverified .kdimg"}
-            </strong>
-            <span className="code-inline">
-              v{kdimgInfo.headerVersion} • {kdimgInfo.chipInfo} • {kdimgInfo.boardInfo}
-            </span>
-          </div>
-          <div style={{ fontSize: 11, fontFamily: "var(--mono)", color: "var(--muted)" }}>
-            SHA-256: {kdimgInfo.sha256}
-          </div>
-
-          {kdimgInfo.problems.length > 0 && (
-            <div className="alert error">
-              {kdimgInfo.problems.map((p) => (
-                <div key={p}>• {p}</div>
-              ))}
+              <span className="code-inline">K230 USB Boot Device (29f1:0230)</span>. macOS and
+              Linux work without extra drivers.
             </div>
+          </details>
+        </StepCard>
+
+        <StepCard
+          step="03"
+          title="Flash Nano 3S"
+          subtitle="Erases spare NAND blocks and streams all partitions over WebUSB"
+          state={flashDone ? "done" : canFlash ? "active" : "pending"}
+        >
+          {!awaitingUbootReconnect ? (
+            <button
+              type="button"
+              className="btn btn-accent"
+              onClick={connectAndFlash}
+              disabled={!canFlash}
+            >
+              <Usb size={16} />
+              {isBusy ? `Flashing ${flashLabel}...` : "Connect K230 (29f1:0230) & Flash"}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-success"
+              onClick={reconnectUbootAndFlash}
+              disabled={isBusy}
+            >
+              <Zap size={16} />
+              Step 2: Re-select K230 (U-Boot Stage Ready)
+            </button>
           )}
 
-          {kdimgInfo.warnings.length > 0 && (
-            <div className="alert warn">
-              {kdimgInfo.warnings.map((w) => (
-                <div key={w}>• {w}</div>
-              ))}
-              <label className="checkbox-line" style={{ marginTop: 8 }}>
-                <input
-                  type="checkbox"
-                  checked={acceptWarnings}
-                  onChange={(e) => setAcceptWarnings(e.target.checked)}
+          {(isBusy || flashPct > 0) && (
+            <div className="progress-wrap">
+              <div className="row-wrap" style={{ justifyContent: "space-between" }}>
+                <span>{flashLabel || "Flashing..."}</span>
+                <span>{flashPct}%</span>
+              </div>
+              <div className="progress-track">
+                <div
+                  className={`progress-fill ${isBusy ? "active" : ""}`}
+                  style={{ width: `${flashPct}%` }}
                 />
-                I understand these warnings and want to flash this .kdimg anyway.
-              </label>
+              </div>
             </div>
           )}
 
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Partition</th>
-                <th>Offset</th>
-                <th>Write Size</th>
-                <th>Spare Erase</th>
-              </tr>
-            </thead>
-            <tbody>
-              {kdimgInfo.parts.map((p) => (
-                <tr key={`${p.name}-${p.offset}`}>
-                  <td>{p.name}</td>
-                  <td>0x{p.offset.toString(16).padStart(8, "0")}</td>
-                  <td>{Math.round(p.writeSize / 1024)} KiB</td>
-                  <td>{p.eraseSize ? `${Math.round(p.eraseSize / 1024)} KiB` : "-"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+          {flashDone && (
+            <div className="alert success">
+              <div className="row-wrap" style={{ gap: 8 }}>
+                <CheckCircle2 size={16} />
+                <strong>Nano 3S Flash Complete!</strong>
+              </div>
+              <ol style={{ margin: "4px 0 8px 18px", padding: 0 }}>
+                <li>Unplug the 28V DC power jack and the USB-A data cable.</li>
+                <li>Plug your factory Wi-Fi USB dongle back in, then power on.</li>
+              </ol>
+              <button type="button" className="btn btn-success" onClick={onOpenBle}>
+                <Bluetooth size={16} />
+                Set Up Wi-Fi via Bluetooth →
+              </button>
+            </div>
+          )}
+        </StepCard>
+      </div>
 
-      {!awaitingUbootReconnect ? (
-        <button className="btn btn-orange" onClick={connectAndFlash} disabled={!canFlash}>
-          {isBusy ? `Flashing ${flashLabel}...` : "Connect K230 (29f1:0230) & Flash"}
-        </button>
-      ) : (
-        <button className="btn btn-green" onClick={reconnectUbootAndFlash} disabled={isBusy}>
-          Step 2: Re-select K230 (U-Boot Stage Ready)
-        </button>
-      )}
-
-      {(isBusy || flashPct > 0) && (
-        <div className="progress-track">
-          <div className="progress-fill" style={{ width: `${flashPct}%` }} />
-        </div>
-      )}
-
-      {flashDone && (
-        <div className="alert success">
-          <strong>Nano 3S Flash Complete!</strong>
-          <ol style={{ margin: "6px 0 8px 18px", padding: 0 }}>
-            <li>Unplug the 28V DC power jack and the USB-A data cable.</li>
-            <li>Plug your factory Wi-Fi USB dongle back into the Nano 3S, then power on.</li>
-          </ol>
-          <button className="btn btn-green" onClick={onOpenBle}>
-            Open Nano 3S Bluetooth Wi-Fi Setup →
-          </button>
-        </div>
-      )}
-
-      <div className="log-box">{logs.join("\n") || "Ready."}</div>
+      <ConsolePanel
+        boardName="Avalon Nano 3S"
+        status={hwStatus}
+        statusLabel={
+          flashDone
+            ? "FLASHED"
+            : isBusy
+            ? "FLASHING"
+            : awaitingUbootReconnect
+            ? "RECONNECT"
+            : "STANDBY"
+        }
+        artwork={<Nano3sSvg size={156} status={hwStatus} />}
+        specs={[
+          { label: "SoC", value: "Canaan K230" },
+          { label: "NAND", value: "256 MiB SPI" },
+          { label: "Target", value: role === "mujina" ? "nano-mujina" : "Canaan Stock" },
+          { label: "Transport", value: "WebUSB" },
+        ]}
+        logs={logs}
+        onClearLogs={() => setLogs([])}
+      />
     </div>
   );
 }

@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "esptool-js": "^0.4.5",
+    "lucide-react": "^1.89.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

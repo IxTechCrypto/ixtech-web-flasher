@@ -1,9 +1,13 @@
+import { Bluetooth, CheckCircle2, ExternalLink, Eye, EyeOff, Wifi } from "lucide-react";
 import { useRef, useState } from "react";
 import {
   AvalonBleClient,
   buildSetSsidCommand,
   type WifiNetwork,
 } from "../lib/ble/avalonBle";
+import { ConsolePanel } from "./ConsolePanel";
+import { Nano3sBleSvg, type HardwareStatus } from "./HardwareArt";
+import { StepCard } from "./StepCard";
 
 export function Nano3sBlePanel() {
   const clientRef = useRef<AvalonBleClient>(new AvalonBleClient());
@@ -34,7 +38,7 @@ export function Nano3sBlePanel() {
     setIsBusy(true);
     setAssignedIp(null);
     setStatusTitle("SCANNING AIRWAVES");
-    setStatusDetail("Select your Avalon Nano (nan3s_XXXX) in the browser popup...");
+    setStatusDetail("Select your Avalon Nano (nan3s_XXXX) in Chrome's picker...");
     try {
       const name = await clientRef.current.connect(acceptAll, appendLog, () => {
         setConnectedName(null);
@@ -130,161 +134,223 @@ export function Nano3sBlePanel() {
     }
   };
 
+  const hwStatus: HardwareStatus = assignedIp
+    ? "complete"
+    : isBusy
+    ? "scanning"
+    : "idle";
+
   return (
-    <div className="card">
-      <div className="card-header">
-        <span>Avalon Nano 3 / 3S Wi-Fi Provisioner (Web Bluetooth)</span>
-        <span className={`cap-pill ${connectedName ? "ok" : ""}`}>
-          {connectedName ?? "OFFLINE"}
-        </span>
-      </div>
+    <div className="workbench">
+      <div className="workbench-main">
+        <StepCard
+          step="01"
+          title="Pair Miner via Bluetooth"
+          subtitle="Power-cycle for 5s (stock firmware shuts off BLE after 90s), then highlight nan3s_XXXX"
+          state={connectedName ? "done" : "active"}
+          badge={
+            connectedName ? (
+              <span className="badge success">{connectedName}</span>
+            ) : undefined
+          }
+        >
+          <div className="row-wrap">
+            {!connectedName ? (
+              <button
+                type="button"
+                className="btn btn-accent"
+                onClick={connect}
+                disabled={isBusy}
+              >
+                <Bluetooth size={16} />
+                Scan &amp; Connect Avalon Nano
+              </button>
+            ) : (
+              <button type="button" className="btn" onClick={disconnect} disabled={isBusy}>
+                Disconnect Peripheral
+              </button>
+            )}
+          </div>
 
-      <div className="alert info">
-        <strong>Quick Onboarding:</strong> Power-cycle the Nano 3S for 5 seconds (stock Canaan
-        firmware shuts off BLE after 90s), then click <strong>Scan &amp; Connect</strong> and
-        highlight <span className="code-inline">nan3s_XXXX</span> in Chrome&apos;s picker.
-      </div>
+          <details className="disclosure">
+            <summary>Troubleshooting &amp; All Bluetooth Devices</summary>
+            <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+              <label className="checkbox-line">
+                <input
+                  type="checkbox"
+                  checked={acceptAll}
+                  onChange={(e) => setAcceptAll(e.target.checked)}
+                  disabled={isBusy}
+                />
+                Show all Bluetooth devices in OS picker (wildcard match)
+              </label>
+              <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+                If pairing fails after reflashing, clear cached devices at{" "}
+                <span className="code-inline">chrome://settings/content/bluetoothDevices</span>.
+              </div>
+            </div>
+          </details>
+        </StepCard>
 
-      <div className="row-actions">
-        {!connectedName ? (
-          <button className="btn btn-primary" onClick={connect} disabled={isBusy}>
-            Scan &amp; Connect Avalon Nano
-          </button>
-        ) : (
-          <button className="btn" onClick={disconnect} disabled={isBusy}>
-            Disconnect Peripheral
-          </button>
-        )}
-        <label className="checkbox-line">
-          <input
-            type="checkbox"
-            checked={acceptAll}
-            onChange={(e) => setAcceptAll(e.target.checked)}
-            disabled={isBusy}
-          />
-          Show all Bluetooth devices
-        </label>
-      </div>
-
-      <div className="grid-2">
-        <div className="field">
-          <label>Network SSID (2.4 GHz)</label>
-          <input
-            type="text"
-            value={ssid}
-            onChange={(e) => setSsid(e.target.value)}
-            placeholder="e.g. MyHomeNetwork"
-            disabled={!connectedName || isBusy}
-          />
-        </div>
-
-        <div className="field">
-          <label>WPA2 Password</label>
-          <div className="row-actions">
-            <input
-              style={{ flex: 1 }}
-              type={showPw ? "text" : "password"}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter Wi-Fi password"
-              disabled={!connectedName || isBusy}
-            />
+        <StepCard
+          step="02"
+          title="Select 2.4 GHz Wi-Fi"
+          subtitle="Scan nearby networks or enter your SSID and password manually"
+          state={ssid.trim() ? "done" : connectedName ? "active" : "pending"}
+        >
+          <div className="row-wrap">
             <button
               type="button"
               className="btn"
-              onClick={() => setShowPw((s) => !s)}
-              disabled={!connectedName}
+              onClick={scanChannels}
+              disabled={!connectedName || isBusy}
             >
-              {showPw ? "Hide" : "Show"}
+              <Wifi size={15} />
+              Scan Nearby Networks
             </button>
+            {scanMsg && (
+              <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>{scanMsg}</span>
+            )}
           </div>
-        </div>
-      </div>
 
-      <div className="row-actions">
-        <div className="field" style={{ minWidth: 220 }}>
-          <label>Authentication Suite</label>
-          <select
-            value={auth}
-            onChange={(e) => setAuth(Number(e.target.value))}
-            disabled={!connectedName || isBusy}
-          >
-            <option value={7}>WPA2-PSK (Recommended)</option>
-            <option value={5}>WPA-PSK (Legacy)</option>
-            <option value={1}>Open (No Security)</option>
-          </select>
-        </div>
+          {networks.length > 0 && (
+            <div className="grid-3">
+              {networks.map((net) => (
+                <button
+                  key={net.ssid}
+                  type="button"
+                  className={`select-card ${ssid === net.ssid ? "selected" : ""}`}
+                  onClick={() => {
+                    setSsid(net.ssid);
+                    setAuth(net.auth === 1 ? 1 : 7);
+                  }}
+                >
+                  <div style={{ fontWeight: 700, fontSize: 13 }}>{net.ssid}</div>
+                  <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
+                    {net.auth === 1 ? "Open" : "WPA2"} • {net.rssi} dBm
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
 
-        <button
-          className="btn btn-orange"
-          onClick={applyWifi}
-          disabled={!connectedName || !ssid.trim() || isBusy}
-        >
-          Transmit Wi-Fi to Miner
-        </button>
+          <div className="grid-2">
+            <div className="field">
+              <label>Network SSID (2.4 GHz)</label>
+              <input
+                type="text"
+                value={ssid}
+                onChange={(e) => setSsid(e.target.value)}
+                placeholder="e.g. MyHomeNetwork"
+                disabled={!connectedName || isBusy}
+              />
+            </div>
 
-        <button
-          className="btn"
-          onClick={scanChannels}
-          disabled={!connectedName || isBusy}
-        >
-          Scan 2.4 GHz Channels
-        </button>
-      </div>
-
-      {scanMsg && <div className="alert info">{scanMsg}</div>}
-
-      {networks.length > 0 && (
-        <div className="grid-3">
-          {networks.map((net) => (
-            <button
-              key={net.ssid}
-              className="model-card"
-              onClick={() => {
-                setSsid(net.ssid);
-                setAuth(net.auth === 1 ? 1 : 7);
-              }}
-            >
-              <div style={{ fontWeight: 700 }}>{net.ssid}</div>
-              <div style={{ fontSize: 11, color: "var(--muted)" }}>
-                {net.auth === 1 ? "Open" : "WPA2"} • {net.rssi} dBm
+            <div className="field">
+              <label>WPA2 Password</label>
+              <div className="row-wrap">
+                <input
+                  style={{ flex: 1 }}
+                  type={showPw ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter Wi-Fi password"
+                  disabled={!connectedName || isBusy}
+                />
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => setShowPw((s) => !s)}
+                  disabled={!connectedName}
+                  aria-label={showPw ? "Hide password" : "Show password"}
+                >
+                  {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
               </div>
-            </button>
-          ))}
-        </div>
-      )}
+            </div>
+          </div>
 
-      <div className="alert info">
-        <strong>{statusTitle}:</strong> {statusDetail}
+          <div className="field" style={{ maxWidth: 260 }}>
+            <label>Authentication Suite</label>
+            <select
+              value={auth}
+              onChange={(e) => setAuth(Number(e.target.value))}
+              disabled={!connectedName || isBusy}
+            >
+              <option value={7}>WPA2-PSK (Recommended)</option>
+              <option value={5}>WPA-PSK (Legacy)</option>
+              <option value={1}>Open (No Security)</option>
+            </select>
+          </div>
+        </StepCard>
+
+        <StepCard
+          step="03"
+          title="Connect &amp; Open Dashboard"
+          subtitle="Transmit credentials over GATT and wait for DHCP lease"
+          state={assignedIp ? "done" : connectedName && ssid.trim() ? "active" : "pending"}
+        >
+          <button
+            type="button"
+            className="btn btn-accent"
+            onClick={applyWifi}
+            disabled={!connectedName || !ssid.trim() || isBusy}
+          >
+            <Wifi size={16} />
+            {isBusy ? "Sending & Waiting for IP..." : "Send Wi-Fi to Miner"}
+          </button>
+
+          <div className="alert info">
+            <div>
+              <strong>{statusTitle}:</strong> {statusDetail}
+            </div>
+          </div>
+
+          {assignedIp && (
+            <div className="alert success">
+              <div className="row-wrap" style={{ gap: 8 }}>
+                <CheckCircle2 size={16} />
+                <strong>Miner Online • IP: {assignedIp}</strong>
+              </div>
+              <div className="row-wrap" style={{ marginTop: 6 }}>
+                <a
+                  className="btn btn-success"
+                  href={`http://${assignedIp}`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <ExternalLink size={15} />
+                  Open Mujina Dashboard (Port 80)
+                </a>
+                <a
+                  className="btn"
+                  href={`http://${assignedIp}:8088`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <ExternalLink size={15} />
+                  Open Stock (:8088)
+                </a>
+              </div>
+            </div>
+          )}
+        </StepCard>
       </div>
 
-      {assignedIp && (
-        <div className="alert success">
-          <div>
-            <strong>Wi-Fi Associated • IP: {assignedIp}</strong>
-          </div>
-          <div className="row-actions" style={{ marginTop: 8 }}>
-            <a
-              className="btn btn-green"
-              href={`http://${assignedIp}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Open Mujina Dashboard (Port 80)
-            </a>
-            <a
-              className="btn btn-primary"
-              href={`http://${assignedIp}:8088`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Open Dashboard (:8088)
-            </a>
-          </div>
-        </div>
-      )}
-
-      <div className="log-box">{logs.join("\n") || "Ready."}</div>
+      <ConsolePanel
+        boardName="Nano 3S Wi-Fi (BLE)"
+        status={hwStatus}
+        statusLabel={assignedIp ? "ONLINE" : connectedName ? "LINKED" : "STANDBY"}
+        artwork={<Nano3sBleSvg size={156} status={hwStatus} />}
+        specs={[
+          { label: "Service", value: "GATT 0xFFFF" },
+          { label: "Firmware", value: "Stock & Mujina" },
+          { label: "Band", value: "2.4 GHz Wi-Fi" },
+          { label: "Transport", value: "Web Bluetooth" },
+        ]}
+        logs={logs}
+        onClearLogs={() => setLogs([])}
+      />
     </div>
   );
 }

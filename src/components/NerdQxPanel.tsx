@@ -1,3 +1,4 @@
+import { CheckCircle2, Terminal, Usb, Zap } from "lucide-react";
 import { useState, type ChangeEvent } from "react";
 import {
   classifyUsbIdentity,
@@ -8,6 +9,10 @@ import {
   type UsbIdentity,
 } from "../lib/esp32/asic";
 import { flashEsp32Segments, peekSerialConsole, type Esp32Segment } from "../lib/esp32/flasher";
+import { ConsolePanel } from "./ConsolePanel";
+import { FileDropzone } from "./FileDropzone";
+import { NerdQxSvg, type HardwareStatus } from "./HardwareArt";
+import { StepCard } from "./StepCard";
 
 type FirmwareMode = "merged" | "multi";
 
@@ -25,6 +30,7 @@ export function NerdQxPanel() {
   const [eraseAll, setEraseAll] = useState(false);
 
   const [elfError, setElfError] = useState<string | null>(null);
+  const [elfCmd, setElfCmd] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [progressLabel, setProgressLabel] = useState("");
@@ -35,23 +41,32 @@ export function NerdQxPanel() {
     setLogs((prev) => [...prev.slice(-200), `[${new Date().toLocaleTimeString()}] ${line}`]);
   };
 
-  const readBinFile = async (
-    e: ChangeEvent<HTMLInputElement>,
+  const handleBinFile = async (
+    file: File,
     setter: (val: { name: string; data: Uint8Array } | null) => void
   ) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
     setElfError(null);
+    setElfCmd(null);
     const data = new Uint8Array(await file.arrayBuffer());
     if (isElfBinary(data)) {
       setter(null);
-      setElfError(
-        `"${file.name}" is a raw ELF binary. Web Serial requires a merged .bin image. Run: espflash save-image --chip esp32s3 --merge --partition-table partitions.csv --flash-size 16mb "${file.name}" mujina-nerdqx-merged.bin`
+      setElfError(`"${file.name}" is a raw ELF binary. Convert it to a merged .bin first:`);
+      setElfCmd(
+        `espflash save-image --chip esp32s3 --merge --partition-table partitions.csv --flash-size 16mb "${file.name}" mujina-nerdqx-merged.bin`
       );
       return;
     }
     setter({ name: file.name, data });
     appendLog(`Loaded ${file.name} (${(data.length / 1024).toFixed(1)} KiB)`);
+  };
+
+  const readMultiFile = async (
+    e: ChangeEvent<HTMLInputElement>,
+    setter: (val: { name: string; data: Uint8Array } | null) => void
+  ) => {
+    const f = e.target.files?.[0];
+    e.target.value = "";
+    if (f) await handleBinFile(f, setter);
   };
 
   const connectPort = async () => {
@@ -93,12 +108,12 @@ export function NerdQxPanel() {
     }
   };
 
-  const canFlash =
-    Boolean(port) &&
-    !isBusy &&
-    (mode === "merged"
+  const hasFirmware =
+    mode === "merged"
       ? Boolean(mergedFile)
-      : Boolean(bootloaderFile && partTableFile && appFile));
+      : Boolean(bootloaderFile && partTableFile && appFile);
+
+  const canFlash = Boolean(port) && hasFirmware && !isBusy;
 
   const startFlash = async () => {
     if (!port || !canFlash) return;
@@ -135,115 +150,204 @@ export function NerdQxPanel() {
     }
   };
 
+  const hwStatus: HardwareStatus = flashDone
+    ? "complete"
+    : isBusy
+    ? "flashing"
+    : elfError
+    ? "error"
+    : "idle";
+
   return (
-    <div className="card">
-      <div className="card-header">
-        <span>NerdQX Standalone (mujina-esp32 • ESP32-S3R8 • 16 MB Flash)</span>
-        <span className="code-inline">No Host PC Needed</span>
-      </div>
-
-      <div className="row-actions">
-        <button
-          className={`btn ${mode === "merged" ? "btn-magenta" : ""}`}
-          onClick={() => setMode("merged")}
-          disabled={isBusy}
+    <div className="workbench">
+      <div className="workbench-main">
+        <StepCard
+          step="01"
+          title="Choose Firmware"
+          subtitle="Drop your merged 16 MB mujina-esp32 .bin image"
+          state={hasFirmware ? "done" : elfError ? "error" : "active"}
+          badge={<span className="badge accent">No Host PC Needed</span>}
         >
-          Single Merged Image (0x0)
-        </button>
-        <button
-          className={`btn ${mode === "multi" ? "btn-magenta" : ""}`}
-          onClick={() => setMode("multi")}
-          disabled={isBusy}
+          {mode === "merged" ? (
+            <FileDropzone
+              accept=".bin"
+              title="Drop mujina-nerdqx-merged.bin here or click to browse"
+              subtitle="Flashes at offset 0x0 (16 MB ESP32-S3R8)"
+              fileInfo={
+                mergedFile ? { name: mergedFile.name, sizeBytes: mergedFile.data.length } : null
+              }
+              onFile={(f) => handleBinFile(f, setMergedFile)}
+              onClear={() => setMergedFile(null)}
+              disabled={isBusy}
+              errorText={elfError}
+              copyCommand={elfCmd}
+            />
+          ) : (
+            <div className="grid-3">
+              <div className="field">
+                <label>Bootloader (0x0)</label>
+                <input type="file" accept=".bin" onChange={(e) => readMultiFile(e, setBootloaderFile)} />
+              </div>
+              <div className="field">
+                <label>Partition Table (0x8000)</label>
+                <input type="file" accept=".bin" onChange={(e) => readMultiFile(e, setPartTableFile)} />
+              </div>
+              <div className="field">
+                <label>App Binary (0x10000)</label>
+                <input type="file" accept=".bin" onChange={(e) => readMultiFile(e, setAppFile)} />
+              </div>
+            </div>
+          )}
+
+          <details className="disclosure">
+            <summary>Advanced Options (Multi-segment &amp; Full Erase)</summary>
+            <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 10 }}>
+              <div className="segmented">
+                <button
+                  type="button"
+                  className={`segmented-btn ${mode === "merged" ? "active" : ""}`}
+                  onClick={() => setMode("merged")}
+                  disabled={isBusy}
+                >
+                  Single Merged (0x0)
+                </button>
+                <button
+                  type="button"
+                  className={`segmented-btn ${mode === "multi" ? "active" : ""}`}
+                  onClick={() => setMode("multi")}
+                  disabled={isBusy}
+                >
+                  Multi-Segment (0x0 / 0x8000 / 0x10000)
+                </button>
+              </div>
+              <label className="checkbox-line">
+                <input
+                  type="checkbox"
+                  checked={eraseAll}
+                  onChange={(e) => setEraseAll(e.target.checked)}
+                  disabled={isBusy}
+                />
+                Erase entire flash before writing (recommended when switching from stock)
+              </label>
+            </div>
+          </details>
+        </StepCard>
+
+        <StepCard
+          step="02"
+          title="Connect NerdQX"
+          subtitle="Plug USB-C directly into your PC and select the ESP32-S3 port"
+          state={port ? "done" : hasFirmware ? "active" : "pending"}
+          badge={
+            usbId ? (
+              <span className="badge success">
+                {usbId.vidHex}:{usbId.pidHex}
+              </span>
+            ) : undefined
+          }
         >
-          Multi-Segment (0x0 / 0x8000 / 0x10000)
-        </button>
+          <div className="row-wrap">
+            <button type="button" className="btn btn-accent" onClick={connectPort} disabled={isBusy}>
+              <Usb size={16} />
+              {port ? "Change ESP32-S3 Port" : "Connect via USB-C"}
+            </button>
+            <button type="button" className="btn" onClick={runPeek} disabled={!port || isBusy}>
+              <Terminal size={15} />
+              Peek UART (3s)
+            </button>
+          </div>
+
+          {usbId && (
+            <div className="alert info">
+              <div>
+                <strong>Detected:</strong> {usbId.product} ({usbId.vidHex}:{usbId.pidHex})
+                {asic && (
+                  <span>
+                    {" "}
+                    • <strong>Console:</strong> {asic.model} ({asic.chip})
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+
+          {peekText && (
+            <details className="disclosure" open>
+              <summary>UART Console Output</summary>
+              <pre className="terminal-box" style={{ height: 110, marginTop: 8 }}>
+                {peekText}
+              </pre>
+            </details>
+          )}
+        </StepCard>
+
+        <StepCard
+          step="03"
+          title="Flash &amp; Onboard"
+          subtitle="Write mujina-esp32 and set up Wi-Fi from the LCD QR code"
+          state={flashDone ? "done" : canFlash ? "active" : "pending"}
+        >
+          <button
+            type="button"
+            className="btn btn-accent"
+            onClick={startFlash}
+            disabled={!canFlash}
+          >
+            <Zap size={16} />
+            {isBusy ? `Flashing ${progressLabel}...` : "Flash mujina-esp32 to NerdQX"}
+          </button>
+
+          {(isBusy || progress > 0) && (
+            <div className="progress-wrap">
+              <div className="row-wrap" style={{ justifyContent: "space-between" }}>
+                <span>{progressLabel || "Flashing..."}</span>
+                <span>{progress}%</span>
+              </div>
+              <div className="progress-track">
+                <div
+                  className={`progress-fill ${isBusy ? "active" : ""}`}
+                  style={{ width: `${progress}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+          {flashDone && (
+            <div className="alert success">
+              <div className="row-wrap" style={{ gap: 8 }}>
+                <CheckCircle2 size={16} />
+                <strong>NerdQX Flash Complete!</strong>
+              </div>
+              <ol style={{ margin: "4px 0 0 18px", padding: 0 }}>
+                <li>Press the physical RESET button if the screen does not reboot automatically.</li>
+                <li>
+                  Scan the QR code on the LilyGO T-Display-S3 LCD or join{" "}
+                  <span className="code-inline">Mujina-NerdQX</span> (
+                  <span className="code-inline">192.168.71.1</span>).
+                </li>
+                <li>Enter your 2.4 GHz Wi-Fi credentials to open the onboard Mujina dashboard.</li>
+              </ol>
+            </div>
+          )}
+        </StepCard>
       </div>
 
-      {elfError && <div className="alert error">{elfError}</div>}
-
-      {mode === "merged" ? (
-        <div className="field">
-          <label>Merged 16 MB Firmware (.bin @ 0x0)</label>
-          <input type="file" accept=".bin" onChange={(e) => readBinFile(e, setMergedFile)} />
-          {mergedFile && (
-            <span className="code-inline">
-              Ready: {mergedFile.name} ({(mergedFile.data.length / 1024).toFixed(1)} KiB)
-            </span>
-          )}
-        </div>
-      ) : (
-        <div className="grid-3">
-          <div className="field">
-            <label>Bootloader (0x0)</label>
-            <input type="file" accept=".bin" onChange={(e) => readBinFile(e, setBootloaderFile)} />
-          </div>
-          <div className="field">
-            <label>Partition Table (0x8000)</label>
-            <input type="file" accept=".bin" onChange={(e) => readBinFile(e, setPartTableFile)} />
-          </div>
-          <div className="field">
-            <label>App Binary (0x10000)</label>
-            <input type="file" accept=".bin" onChange={(e) => readBinFile(e, setAppFile)} />
-          </div>
-        </div>
-      )}
-
-      <div className="row-actions">
-        <button className="btn btn-primary" onClick={connectPort} disabled={isBusy}>
-          {port ? "Change ESP32-S3 Port" : "Connect NerdQX (Web Serial)"}
-        </button>
-        <button className="btn" onClick={runPeek} disabled={!port || isBusy}>
-          Peek UART Console (3s)
-        </button>
-        <label className="checkbox-line">
-          <input
-            type="checkbox"
-            checked={eraseAll}
-            onChange={(e) => setEraseAll(e.target.checked)}
-            disabled={isBusy}
-          />
-          Erase all flash before writing (recommended when switching from stock)
-        </label>
-      </div>
-
-      {usbId && (
-        <div className="alert info">
-          <strong>USB:</strong> {usbId.product} ({usbId.vidHex}:{usbId.pidHex})
-          {asic && (
-            <>
-              {" "}
-              • <strong>Console:</strong> {asic.model} ({asic.chip})
-            </>
-          )}
-        </div>
-      )}
-
-      {peekText && <pre className="log-box">{peekText}</pre>}
-
-      <button className="btn btn-magenta" onClick={startFlash} disabled={!canFlash}>
-        {isBusy ? `Flashing ${progressLabel}...` : "Flash mujina-esp32 to NerdQX"}
-      </button>
-
-      {(isBusy || progress > 0) && (
-        <div>
-          <div className="progress-track">
-            <div className="progress-fill" style={{ width: `${progress}%` }} />
-          </div>
-        </div>
-      )}
-
-      {flashDone && (
-        <div className="alert success">
-          <strong>NerdQX Flash Complete!</strong>
-          <ol style={{ margin: "6px 0 0 18px", padding: 0 }}>
-            <li>Press the physical RESET button if the screen does not reboot automatically.</li>
-            <li>Scan the QR code on the LilyGO T-Display-S3 LCD or join Wi-Fi <span className="code-inline">Mujina-NerdQX</span> (<span className="code-inline">192.168.71.1</span>).</li>
-            <li>Enter your 2.4 GHz Wi-Fi credentials to open the onboard Mujina dashboard.</li>
-          </ol>
-        </div>
-      )}
-
-      <div className="log-box">{logs.join("\n") || "Ready."}</div>
+      <ConsolePanel
+        boardName="NerdQX (Standalone)"
+        status={hwStatus}
+        statusLabel={
+          flashDone ? "FLASHED" : isBusy ? "FLASHING" : port ? "CONNECTED" : "STANDBY"
+        }
+        artwork={<NerdQxSvg size={156} status={hwStatus} />}
+        specs={[
+          { label: "MCU", value: "ESP32-S3R8" },
+          { label: "Flash", value: "16 MB" },
+          { label: "ASIC", value: "4x BM1370" },
+          { label: "Transport", value: "Web Serial" },
+        ]}
+        logs={logs}
+        onClearLogs={() => setLogs([])}
+      />
     </div>
   );
 }
