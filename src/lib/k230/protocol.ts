@@ -1,0 +1,416 @@
+import type { KdimgInfo } from "./kdimg";
+
+export const K230_VID = 0x29f1;
+export const K230_PID = 0x0230;
+
+// EP0 BootROM / U-Boot stage detection commands
+export const EP0_GET_CPU_INFO = 0;
+export const EP0_SET_DATA_ADDRESS = 1;
+export const EP0_PROG_START = 4;
+export const DEFAULT_LOADER_ADDRESS = 0x80360000;
+export const BROM_PAGE_SIZE = 1000;
+
+// U-Boot KBURN protocol constants
+export const KBURN_MEDIUM_SPI_NAND = 3;
+export const KBURN_CMD_NONE = 0x00;
+export const KBURN_CMD_REBOOT = 0x01;
+export const KBURN_CMD_DEV_PROBE = 0x10;
+export const KBURN_CMD_DEV_GET_INFO = 0x11;
+export const KBURN_CMD_ERASE_LBA = 0x20;
+export const KBURN_CMD_WRITE_LBA = 0x21;
+
+export const CMD_FLAG_DEV_TO_HOST = 0x8000;
+export const PACKET_SIZE = 60;
+export const HEADER_SIZE = 6;
+export const MAX_DATA_SIZE = PACKET_SIZE - HEADER_SIZE; // 54 bytes
+export const KBURN_RESULT_OK = 0x1;
+export const REBOOT_MARK = 0x52626f74n;
+
+export type K230Stage = "brom" | "uboot" | "unknown";
+
+/**
+ * Exact port of `erase_range` from `torii/src-tauri/resources/k230_flash_erase.py`.
+ * Returns the spare region `[start, size]` after `writeSize` up to `partEraseSize`,
+ * aligned to `mediumEraseSize`, or `null` if no spare erase is needed.
+ */
+export function eraseRange(
+  offset: number,
+  writeSize: number,
+  partEraseSize: number,
+  mediumEraseSize: number
+): { start: number; size: number } | null {
+  if (!partEraseSize) return null;
+  if (!mediumEraseSize) {
+    throw new Error("Device reported no erase size; cannot erase safely.");
+  }
+  const start = Math.ceil((offset + writeSize) / mediumEraseSize) * mediumEraseSize;
+  const end = Math.floor((offset + partEraseSize) / mediumEraseSize) * mediumEraseSize;
+  return end > start ? { start, size: end - start } : null;
+}
+
+/**
+ * Pack a 60-byte KBURN command packet: `<HHH` header + 54-byte zero-padded payload.
+ */
+export function packCommandPacket(cmd: number, data: Uint8Array = new Uint8Array(0)): Uint8Array {
+  if (data.length > MAX_DATA_SIZE) {
+    throw new Error(`Command data too large: ${data.length} bytes (max ${MAX_DATA_SIZE})`);
+  }
+  const packet = new Uint8Array(PACKET_SIZE);
+  const view = new DataView(packet.buffer);
+  view.setUint16(0, cmd, true);
+  view.setUint16(2, 0, true);
+  view.setUint16(4, data.length, true);
+  packet.set(data, HEADER_SIZE);
+  return packet;
+}
+
+/**
+ * Parse and validate a 60-byte KBURN response packet.
+ */
+export function parseResponsePacket(
+  raw: DataView,
+  expectedCmd: number,
+  expectedLen?: number,
+  ignoreResult = false
+): Uint8Array {
+  if (raw.byteLength < HEADER_SIZE) {
+    throw new Error(`Response too short: ${raw.byteLength} bytes`);
+  }
+  const respCmd = raw.getUint16(0, true);
+  const respResult = raw.getUint16(2, true);
+  const respSize = raw.getUint16(4, true);
+
+  const expectedRespCmd = expectedCmd | CMD_FLAG_DEV_TO_HOST;
+  if (respCmd !== expectedRespCmd) {
+    throw new Error(
+      `Response cmd mismatch: got 0x${respCmd.toString(16).padStart(4, "0")}, expected 0x${expectedRespCmd.toString(16).padStart(4, "0")}`
+    );
+  }
+
+  const payloadEnd = Math.min(raw.byteLength, HEADER_SIZE + respSize);
+  const payload = new Uint8Array(raw.buffer, raw.byteOffset + HEADER_SIZE, payloadEnd - HEADER_SIZE);
+
+  if (!ignoreResult && respResult !== KBURN_RESULT_OK) {
+    const reason = new TextDecoder("utf-8", { fatal: false }).decode(payload).replace(/\0/g, "").trim();
+    throw new Error(
+      `Device error 0x${respResult.toString(16).padStart(4, "0")}${reason ? `: ${reason}` : ""}`
+    );
+  }
+
+  if (expectedLen !== undefined && respSize !== expectedLen) {
+    throw new Error(`Response length mismatch: expected ${expectedLen}, got ${respSize}`);
+  }
+
+  return new Uint8Array(payload);
+}
+
+/**
+ * Dynamically discover bulk IN/OUT endpoint numbers from the active USB configuration.
+ * BootROM exposes OUT=1 while U-Boot exposes OUT=2, so this must never be hardcoded.
+ */
+export function discoverBulkEndpoints(device: USBDevice): {
+  interfaceNumber: number;
+  epIn: number;
+  epOut: number;
+} {
+  const cfg = device.configuration;
+  if (!cfg) {
+    throw new Error("USB device has no active configuration.");
+  }
+  for (const iface of cfg.interfaces) {
+    const alt = iface.alternate;
+    let epIn: number | null = null;
+    let epOut: number | null = null;
+    for (const ep of alt.endpoints) {
+      if (ep.type !== "bulk") continue;
+      if (ep.direction === "in" && epIn === null) epIn = ep.endpointNumber;
+      if (ep.direction === "out" && epOut === null) epOut = ep.endpointNumber;
+    }
+    if (epIn !== null && epOut !== null) {
+      return { interfaceNumber: iface.interfaceNumber, epIn, epOut };
+    }
+  }
+  throw new Error("Could not find bulk IN/OUT endpoints on K230 USB device.");
+}
+
+async function ensureOpenAndClaimed(device: USBDevice): Promise<{
+  interfaceNumber: number;
+  epIn: number;
+  epOut: number;
+}> {
+  if (!device.opened) {
+    await device.open();
+  }
+  if (!device.configuration) {
+    await device.selectConfiguration(1);
+  }
+  const eps = discoverBulkEndpoints(device);
+  await device.claimInterface(eps.interfaceNumber);
+  return eps;
+}
+
+/**
+ * Query EP0_GET_CPU_INFO to distinguish BootROM ("K230") from U-Boot ("Uboot Stage").
+ */
+export async function detectK230Stage(device: USBDevice): Promise<K230Stage> {
+  const res = await device.controlTransferIn(
+    {
+      requestType: "vendor",
+      recipient: "device",
+      request: EP0_GET_CPU_INFO,
+      value: 0,
+      index: 0,
+    },
+    32
+  );
+  if (res.status !== "ok" || !res.data) return "unknown";
+  const text = new TextDecoder("utf-8", { fatal: false }).decode(res.data.buffer);
+  if (text.includes("Uboot Stage")) return "uboot";
+  if (text.includes("K230")) return "brom";
+  return "unknown";
+}
+
+/**
+ * Stage 1: Upload `loader_spi_nand.bin` to K230 BootROM SRAM and jump to it.
+ */
+export async function bootK230Loader(
+  device: USBDevice,
+  loaderBytes: Uint8Array,
+  onLog: (line: string) => void,
+  onProgress: (pct: number) => void
+): Promise<void> {
+  const { interfaceNumber, epOut } = await ensureOpenAndClaimed(device);
+  try {
+    const addrHigh = (DEFAULT_LOADER_ADDRESS >>> 16) & 0xffff;
+    const addrLow = DEFAULT_LOADER_ADDRESS & 0xffff;
+
+    onLog(`Uploading SPI NAND loader (${loaderBytes.length} bytes) to 0x${DEFAULT_LOADER_ADDRESS.toString(16)}...`);
+    await device.controlTransferOut({
+      requestType: "vendor",
+      recipient: "device",
+      request: EP0_SET_DATA_ADDRESS,
+      value: addrHigh,
+      index: addrLow,
+    });
+
+    for (let offset = 0; offset < loaderBytes.length; offset += BROM_PAGE_SIZE) {
+      const chunk = loaderBytes.subarray(offset, Math.min(offset + BROM_PAGE_SIZE, loaderBytes.length));
+      const res = await device.transferOut(epOut, chunk as BufferSource);
+      if (res.status !== "ok") {
+        throw new Error(`BootROM transferOut failed: ${res.status}`);
+      }
+      onProgress(Math.min(100, Math.round(((offset + chunk.length) / loaderBytes.length) * 100)));
+    }
+
+    onLog("Starting K230 U-Boot loader...");
+    await device.controlTransferOut({
+      requestType: "vendor",
+      recipient: "device",
+      request: EP0_PROG_START,
+      value: addrHigh,
+      index: addrLow,
+    });
+  } finally {
+    try {
+      await device.releaseInterface(interfaceNumber);
+    } catch {
+      // ignore
+    }
+    try {
+      await device.close();
+    } catch {
+      // ignore
+    }
+  }
+}
+
+/**
+ * Poll `navigator.usb.getDevices()` for a K230 that re-enumerated in U-Boot stage.
+ * Returns `null` if Chrome requires a fresh `requestDevice()` user gesture.
+ */
+export async function waitForUbootDevice(timeoutMs = 6000): Promise<USBDevice | null> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const devices = await navigator.usb.getDevices();
+    for (const dev of devices) {
+      if (dev.vendorId !== K230_VID || dev.productId !== K230_PID) continue;
+      try {
+        if (!dev.opened) await dev.open();
+        if (!dev.configuration) await dev.selectConfiguration(1);
+        const stage = await detectK230Stage(dev);
+        if (stage === "uboot") return dev;
+        await dev.close();
+      } catch {
+        try {
+          await dev.close();
+        } catch {
+          // ignore
+        }
+      }
+    }
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  return null;
+}
+
+async function sendKburnCmd(
+  device: USBDevice,
+  epOut: number,
+  epIn: number,
+  cmd: number,
+  data: Uint8Array,
+  expectedLen?: number,
+  ignoreResult = false
+): Promise<Uint8Array> {
+  const packet = packCommandPacket(cmd, data);
+  const outRes = await device.transferOut(epOut, packet as BufferSource);
+  if (outRes.status !== "ok") {
+    throw new Error(`USB transferOut failed for cmd 0x${cmd.toString(16)}: ${outRes.status}`);
+  }
+  if (expectedLen === 0) {
+    return new Uint8Array(0);
+  }
+  const inRes = await device.transferIn(epIn, PACKET_SIZE);
+  if (inRes.status !== "ok" || !inRes.data) {
+    throw new Error(`USB transferIn failed for cmd 0x${cmd.toString(16)}: ${inRes.status}`);
+  }
+  return parseResponsePacket(inRes.data, cmd, expectedLen, ignoreResult);
+}
+
+async function kburnNop(device: USBDevice, epOut: number, epIn: number): Promise<void> {
+  await sendKburnCmd(device, epOut, epIn, KBURN_CMD_NONE, new Uint8Array(0), 16, true);
+}
+
+/**
+ * Stage 2: Probe SPI NAND, erase spare regions, stream all `.kdimg` partitions, and reboot.
+ */
+export async function flashKdimgUboot(
+  device: USBDevice,
+  file: Blob,
+  info: KdimgInfo,
+  onLog: (line: string) => void,
+  onProgress: (pct: number, partName: string) => void
+): Promise<void> {
+  const { interfaceNumber, epIn, epOut } = await ensureOpenAndClaimed(device);
+
+  try {
+    onLog(`U-Boot endpoints: IN=${epIn}, OUT=${epOut}`);
+    await kburnNop(device, epOut, epIn);
+
+    // Probe SPI_NAND
+    const probePayload = new Uint8Array([KBURN_MEDIUM_SPI_NAND, 0xff]);
+    const probeResp = await sendKburnCmd(device, epOut, epIn, KBURN_CMD_DEV_PROBE, probePayload, 16);
+    const probeView = new DataView(probeResp.buffer, probeResp.byteOffset, probeResp.byteLength);
+    const outChunkSize = Number(probeView.getBigUint64(0, true));
+    if (outChunkSize <= 0) {
+      throw new Error(`Device returned invalid outChunkSize: ${outChunkSize}`);
+    }
+
+    // Get capacity & erase granularity
+    const capResp = await sendKburnCmd(device, epOut, epIn, KBURN_CMD_DEV_GET_INFO, new Uint8Array(0), 32);
+    const capView = new DataView(capResp.buffer, capResp.byteOffset, capResp.byteLength);
+    const capacity = Number(capView.getBigUint64(0, true));
+    const blkSz = Number(capView.getBigUint64(8, true));
+    const eraseSize = Number(capView.getBigUint64(16, true));
+
+    onLog(
+      `SPI NAND ready: capacity=${Math.round(capacity / (1024 * 1024))} MiB, blk=${blkSz}, erase=${eraseSize}, chunk=${outChunkSize}`
+    );
+
+    for (const part of info.parts) {
+      if (part.offset + part.writeSize > capacity) {
+        throw new Error(
+          `Partition "${part.name}" (0x${part.offset.toString(16)} + ${part.writeSize}) exceeds device capacity (${capacity}).`
+        );
+      }
+    }
+
+    const totalBytes = info.parts.reduce((acc, p) => acc + p.writeSize, 0);
+    let writtenTotal = 0;
+
+    for (const part of info.parts) {
+      const span = eraseRange(part.offset, part.writeSize, part.eraseSize, eraseSize);
+      if (span) {
+        onLog(
+          `Erasing spare region 0x${span.start.toString(16).padStart(8, "0")}..0x${(span.start + span.size).toString(16).padStart(8, "0")} (${part.name})`
+        );
+        await kburnNop(device, epOut, epIn);
+        const eraseBuf = new Uint8Array(16);
+        const eraseView = new DataView(eraseBuf.buffer);
+        eraseView.setBigUint64(0, BigInt(span.start), true);
+        eraseView.setBigUint64(8, BigInt(span.size), true);
+        await sendKburnCmd(device, epOut, epIn, KBURN_CMD_ERASE_LBA, eraseBuf);
+      }
+
+      onLog(`Writing ${part.name} @ 0x${part.offset.toString(16).padStart(8, "0")} (${Math.round(part.writeSize / 1024)} KiB)...`);
+      await kburnNop(device, epOut, epIn);
+      const writeCfg = new Uint8Array(32);
+      const writeView = new DataView(writeCfg.buffer);
+      writeView.setBigUint64(0, BigInt(part.offset), true);
+      writeView.setBigUint64(8, BigInt(part.writeSize), true);
+      writeView.setBigUint64(16, BigInt(part.writeSize), true);
+      writeView.setBigUint64(24, 0n, true);
+      await sendKburnCmd(device, epOut, epIn, KBURN_CMD_WRITE_LBA, writeCfg, 8);
+
+      let partSent = 0;
+      while (partSent < part.writeSize) {
+        const want = Math.min(outChunkSize, part.writeSize - partSent);
+        const chunk = new Uint8Array(want);
+        if (partSent < part.contentSize) {
+          const fileWant = Math.min(want, part.contentSize - partSent);
+          const slice = new Uint8Array(
+            await file
+              .slice(part.contentOffset + partSent, part.contentOffset + partSent + fileWant)
+              .arrayBuffer()
+          );
+          chunk.set(slice, 0);
+          if (fileWant < want) {
+            chunk.fill(0xff, fileWant);
+          }
+        } else {
+          chunk.fill(0xff);
+        }
+
+        const outRes = await device.transferOut(epOut, chunk);
+        if (outRes.status !== "ok") {
+          throw new Error(`Chunk write failed for ${part.name}: ${outRes.status}`);
+        }
+        partSent += want;
+        writtenTotal += want;
+        onProgress(Math.min(100, Math.round((writtenTotal / totalBytes) * 100)), part.name);
+      }
+
+      if (part.writeSize % outChunkSize === 0) {
+        await device.transferOut(epOut, new Uint8Array(0));
+      }
+
+      const ackRes = await device.transferIn(epIn, PACKET_SIZE);
+      if (ackRes.status !== "ok" || !ackRes.data) {
+        throw new Error(`Missing WRITE_DONE ack for ${part.name}`);
+      }
+      parseResponsePacket(ackRes.data, KBURN_CMD_WRITE_LBA);
+    }
+
+    onLog("All partitions written. Sending reboot command...");
+    try {
+      await kburnNop(device, epOut, epIn);
+      const rebootBuf = new Uint8Array(8);
+      new DataView(rebootBuf.buffer).setBigUint64(0, REBOOT_MARK, true);
+      await sendKburnCmd(device, epOut, epIn, KBURN_CMD_REBOOT, rebootBuf, 0);
+    } catch {
+      // Expected when the device immediately resets mid-USB-transfer
+    }
+    onLog("Nano 3S reboot triggered.");
+  } finally {
+    try {
+      await device.releaseInterface(interfaceNumber);
+    } catch {
+      // ignore
+    }
+    try {
+      await device.close();
+    } catch {
+      // ignore
+    }
+  }
+}

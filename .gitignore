@@ -1,0 +1,5 @@
+node_modules/
+dist/
+dist-bins/
+*.local
+.DS_Store
