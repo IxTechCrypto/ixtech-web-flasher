@@ -58,18 +58,20 @@ export function BitaxeSvg({ size = 128, status = "idle" }: ArtProps) {
       : status === "error" || status === "blocked"
       ? "#ef4444"
       : "#ffb000";
+  const height = size <= 44 ? size : Math.round(size * 1.15);
+  const width = Math.round(height * (130 / 170));
   return (
-    <svg width={size} height={size * 0.72} viewBox="0 0 180 130" fill="none" aria-hidden="true">
-      <rect x="16" y="16" width="148" height="98" rx="10" fill="#0b1220" stroke="#334155" strokeWidth="2" />
-      <circle cx="70" cy="65" r="34" fill="#05070c" stroke={activeColor} strokeWidth="2" />
+    <svg width={width} height={height} viewBox="0 0 130 170" fill="none" aria-hidden="true">
+      <rect x="16" y="10" width="98" height="150" rx="10" fill="#0b1220" stroke="#334155" strokeWidth="2" />
+      <rect x="28" y="20" width="74" height="24" rx="4" fill="#05070c" stroke="#475569" />
+      <path d="M36 29h50M36 36h34" stroke={activeColor} strokeWidth="2" strokeLinecap="round" className="svg-pulse" />
+      <circle cx="65" cy="92" r="34" fill="#05070c" stroke={activeColor} strokeWidth="2" />
       <g className={status === "flashing" ? "svg-spin-fast" : "svg-spin-slow"} style={{ transformBox: "fill-box" }}>
-        <circle cx="70" cy="65" r="10" fill="#1e293b" stroke={activeColor} strokeWidth="1.5" />
-        <path d="M70 35v16M70 79v16M40 65h16M84 65h16" stroke="#64748b" strokeWidth="3" strokeLinecap="round" />
+        <circle cx="65" cy="92" r="10" fill="#1e293b" stroke={activeColor} strokeWidth="1.5" />
+        <path d="M65 62v16M65 106v16M35 92h16M79 92h16" stroke="#64748b" strokeWidth="3" strokeLinecap="round" />
       </g>
-      <rect x="116" y="28" width="36" height="26" rx="4" fill="#05070c" stroke="#475569" />
-      <path d="M122 38h24M122 45h16" stroke={activeColor} strokeWidth="2" strokeLinecap="round" />
-      <rect x="120" y="72" width="28" height="28" rx="4" fill="#1e293b" stroke="#475569" />
-      <circle cx="152" cy="102" r="4" fill={activeColor} />
+      <rect x="52" y="142" width="26" height="10" rx="2" fill="#475569" />
+      <circle cx="96" cy="147" r="4" fill={activeColor} />
     </svg>
   );
 }
