@@ -1,5 +1,6 @@
 import { Check, Copy, Terminal, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChamferBorder } from "./ChamferBorder";
 import type { HardwareStatus } from "./HardwareArt";
 
 interface ConsolePanelProps {
@@ -63,6 +64,7 @@ export function ConsolePanel({
   return (
     <aside className="workbench-rail">
       <div className="rail-card">
+        <ChamferBorder large={18} small={9} stroke="var(--accent-border)" />
         <div className="row-wrap" style={{ justifyContent: "space-between" }}>
           <strong style={{ fontFamily: "var(--font-display)", fontSize: 15 }}>{boardName}</strong>
           <span className={`badge ${badgeClass}`}>{statusLabel}</span>
@@ -93,6 +95,7 @@ export function ConsolePanel({
       </div>
 
       <div className="rail-card">
+        <ChamferBorder large={18} small={9} stroke="var(--accent-border)" />
         <div className="terminal-head">
           <div className="row-wrap" style={{ gap: 6 }}>
             <Terminal size={14} color="var(--accent)" />

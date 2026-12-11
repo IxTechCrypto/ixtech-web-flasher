@@ -1,5 +1,6 @@
 import { Bluetooth, CheckCircle2, ChevronDown, Cpu, Usb, AlertTriangle } from "lucide-react";
 import { useState } from "react";
+import { ChamferBorder } from "./components/ChamferBorder";
 import {
   BitaxeSvg,
   MujinaEmblem,
@@ -117,6 +118,12 @@ export default function App() {
             className={`hw-tab ${tab === "nerdqx" ? "active" : ""}`}
             onClick={() => setTab("nerdqx")}
           >
+            <ChamferBorder
+              large={12}
+              small={6}
+              stroke={tab === "nerdqx" ? "var(--accent)" : "rgba(148, 163, 184, 0.34)"}
+              strokeWidth={tab === "nerdqx" ? 1.75 : 1.25}
+            />
             <div className="hw-tab-thumb">
               <NerdQxSvg size={36} />
             </div>
@@ -135,6 +142,12 @@ export default function App() {
             className={`hw-tab ${tab === "bitaxe" ? "active" : ""}`}
             onClick={() => setTab("bitaxe")}
           >
+            <ChamferBorder
+              large={12}
+              small={6}
+              stroke={tab === "bitaxe" ? "var(--accent)" : "rgba(148, 163, 184, 0.34)"}
+              strokeWidth={tab === "bitaxe" ? 1.75 : 1.25}
+            />
             <div className="hw-tab-thumb">
               <BitaxeSvg size={36} />
             </div>
@@ -153,6 +166,12 @@ export default function App() {
             className={`hw-tab ${tab === "nano3s-flash" ? "active" : ""}`}
             onClick={() => setTab("nano3s-flash")}
           >
+            <ChamferBorder
+              large={12}
+              small={6}
+              stroke={tab === "nano3s-flash" ? "var(--accent)" : "rgba(148, 163, 184, 0.34)"}
+              strokeWidth={tab === "nano3s-flash" ? 1.75 : 1.25}
+            />
             <div className="hw-tab-thumb">
               <Nano3sSvg size={36} />
             </div>
@@ -171,6 +190,12 @@ export default function App() {
             className={`hw-tab ${tab === "nano3s-ble" ? "active" : ""}`}
             onClick={() => setTab("nano3s-ble")}
           >
+            <ChamferBorder
+              large={12}
+              small={6}
+              stroke={tab === "nano3s-ble" ? "var(--accent)" : "rgba(148, 163, 184, 0.34)"}
+              strokeWidth={tab === "nano3s-ble" ? 1.75 : 1.25}
+            />
             <div className="hw-tab-thumb">
               <Nano3sBleSvg size={36} />
             </div>

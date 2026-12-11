@@ -59,6 +59,7 @@ body {
 
 .app-shell[data-theme="nerdqx"] {
   --accent: #ff2e97;
+  --accent-border: rgba(255, 46, 151, 0.68);
   --accent-glow: rgba(255, 46, 151, 0.24);
   --accent-soft: rgba(255, 46, 151, 0.1);
   --sheen: rgba(255, 46, 151, 0.11);
@@ -66,6 +67,7 @@ body {
 
 .app-shell[data-theme="bitaxe"] {
   --accent: #ffb000;
+  --accent-border: rgba(255, 176, 0, 0.68);
   --accent-glow: rgba(255, 176, 0, 0.24);
   --accent-soft: rgba(255, 176, 0, 0.1);
   --sheen: rgba(255, 176, 0, 0.11);
@@ -73,6 +75,7 @@ body {
 
 .app-shell[data-theme="nano3s-flash"] {
   --accent: #f7931a;
+  --accent-border: rgba(247, 147, 26, 0.68);
   --accent-glow: rgba(247, 147, 26, 0.24);
   --accent-soft: rgba(247, 147, 26, 0.1);
   --sheen: rgba(247, 147, 26, 0.11);
@@ -80,6 +83,7 @@ body {
 
 .app-shell[data-theme="nano3s-ble"] {
   --accent: #00f0ff;
+  --accent-border: rgba(0, 240, 255, 0.68);
   --accent-glow: rgba(0, 240, 255, 0.22);
   --accent-soft: rgba(0, 240, 255, 0.1);
   --sheen: rgba(0, 240, 255, 0.11);
@@ -1072,15 +1076,20 @@ details.disclosure summary {
 
 .step-card,
 .rail-card {
-  border-radius: 2px;
-  border-left: 3px solid var(--accent);
+  --cl: 18px;
+  --cs: 9px;
+  border: none;
+  border-radius: 0;
+  padding: 20px 22px;
   clip-path: polygon(
-    0 0,
-    calc(100% - 16px) 0,
-    100% 16px,
-    100% 100%,
-    16px 100%,
-    0 calc(100% - 16px)
+    var(--cl) 0,
+    calc(100% - var(--cs)) 0,
+    100% var(--cs),
+    100% calc(100% - var(--cl)),
+    calc(100% - var(--cl)) 100%,
+    var(--cs) 100%,
+    0 calc(100% - var(--cs)),
+    0 var(--cl)
   );
   box-shadow:
     0 22px 44px -18px rgba(0, 0, 0, 0.85),
@@ -1088,26 +1097,41 @@ details.disclosure summary {
 }
 
 .hw-tab {
-  border-radius: 2px;
+  --cl: 12px;
+  --cs: 6px;
+  border: none;
+  border-radius: 0;
   clip-path: polygon(
-    0 0,
-    calc(100% - 12px) 0,
-    100% 12px,
-    100% 100%,
-    12px 100%,
-    0 calc(100% - 12px)
+    var(--cl) 0,
+    calc(100% - var(--cs)) 0,
+    100% var(--cs),
+    100% calc(100% - var(--cl)),
+    calc(100% - var(--cl)) 100%,
+    var(--cs) 100%,
+    0 calc(100% - var(--cs)),
+    0 var(--cl)
   );
 }
 
-.btn-accent {
-  border-radius: 2px;
+.hw-tab::before,
+.hw-tab.active::before {
+  display: none;
+}
+
+.btn-accent,
+.btn-success {
+  --cl: 10px;
+  --cs: 5px;
+  border-radius: 0;
   clip-path: polygon(
-    0 0,
-    calc(100% - 10px) 0,
-    100% 10px,
-    100% 100%,
-    10px 100%,
-    0 calc(100% - 10px)
+    var(--cl) 0,
+    calc(100% - var(--cs)) 0,
+    100% var(--cs),
+    100% calc(100% - var(--cl)),
+    calc(100% - var(--cl)) 100%,
+    var(--cs) 100%,
+    0 calc(100% - var(--cs)),
+    0 var(--cl)
   );
 }
 
