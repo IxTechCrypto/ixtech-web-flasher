@@ -82,7 +82,7 @@ export function Nano3sSvg({ size = 128, status = "idle" }: ArtProps) {
       ? "#34d399"
       : status === "error" || status === "blocked"
       ? "#ef4444"
-      : "#f7931a";
+      : "#00ff88";
   return (
     <svg width={size} height={size * 0.72} viewBox="0 0 180 130" fill="none" aria-hidden="true">
       <rect x="24" y="12" width="132" height="106" rx="14" fill="#0b1220" stroke="#334155" strokeWidth="2" />

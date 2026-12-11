@@ -74,11 +74,11 @@ body {
 }
 
 .app-shell[data-theme="nano3s-flash"] {
-  --accent: #f7931a;
-  --accent-border: rgba(247, 147, 26, 0.68);
-  --accent-glow: rgba(247, 147, 26, 0.24);
-  --accent-soft: rgba(247, 147, 26, 0.1);
-  --sheen: rgba(247, 147, 26, 0.11);
+  --accent: #00ff88;
+  --accent-border: rgba(0, 255, 136, 0.72);
+  --accent-glow: rgba(0, 255, 136, 0.24);
+  --accent-soft: rgba(0, 255, 136, 0.1);
+  --sheen: rgba(0, 255, 136, 0.11);
 }
 
 .app-shell[data-theme="nano3s-ble"] {

@@ -4,7 +4,7 @@ import type { FlasherTab } from "../App";
 const THEME_RGB: Record<FlasherTab, { main: string; soft: string }> = {
   nerdqx: { main: "255, 46, 151", soft: "244, 114, 182" },
   bitaxe: { main: "255, 176, 0", soft: "253, 224, 71" },
-  "nano3s-flash": { main: "247, 147, 26", soft: "251, 191, 36" },
+  "nano3s-flash": { main: "0, 255, 136", soft: "110, 255, 185" },
   "nano3s-ble": { main: "0, 240, 255", soft: "103, 232, 249" },
 };
 
