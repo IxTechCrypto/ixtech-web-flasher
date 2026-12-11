@@ -22,7 +22,22 @@ export function ConsolePanel({
   onClearLogs,
 }: ConsolePanelProps) {
   const boxRef = useRef<HTMLDivElement>(null);
+  const tiltRef = useRef<HTMLDivElement>(null);
   const [copied, setCopied] = useState(false);
+
+  const handleStageMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!tiltRef.current) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const nx = (e.clientX - rect.left) / rect.width - 0.5;
+    const ny = (e.clientY - rect.top) / rect.height - 0.5;
+    tiltRef.current.style.transform = `rotateX(${(-ny * 12).toFixed(2)}deg) rotateY(${(nx * 14).toFixed(2)}deg)`;
+  };
+
+  const handleStageLeave = () => {
+    if (tiltRef.current) {
+      tiltRef.current.style.transform = "rotateX(0deg) rotateY(0deg)";
+    }
+  };
 
   useEffect(() => {
     if (boxRef.current) {
@@ -53,7 +68,19 @@ export function ConsolePanel({
           <span className={`badge ${badgeClass}`}>{statusLabel}</span>
         </div>
 
-        <div className="hw-stage">{artwork}</div>
+        <div
+          className="hw-stage"
+          onPointerMove={handleStageMove}
+          onPointerLeave={handleStageLeave}
+        >
+          <span className="reticle tl" />
+          <span className="reticle tr" />
+          <span className="reticle bl" />
+          <span className="reticle br" />
+          <div ref={tiltRef} className="hw-tilt-inner">
+            {artwork}
+          </div>
+        </div>
 
         <div className="spec-grid">
           {specs.map((s) => (

@@ -39,7 +39,7 @@ export function NerdQxSvg({ size = 128, status = "idle" }: ArtProps) {
     <svg width={size} height={size * 0.72} viewBox="0 0 180 130" fill="none" aria-hidden="true">
       <rect x="12" y="14" width="156" height="102" rx="10" fill="#0b1220" stroke="#334155" strokeWidth="2" />
       <rect x="24" y="26" width="58" height="78" rx="6" fill="#05070c" stroke={activeColor} strokeWidth="1.5" />
-      <rect x="30" y="34" width="46" height="32" rx="3" fill={activeColor} fillOpacity="0.18" />
+      <rect x="30" y="34" width="46" height="32" rx="3" fill={activeColor} fillOpacity="0.18" className="svg-pulse" />
       <path d="M36 52h34M36 59h22" stroke={activeColor} strokeWidth="2" strokeLinecap="round" />
       <rect x="94" y="28" width="24" height="24" rx="3" fill="#1e293b" stroke="#475569" />
       <rect x="128" y="28" width="24" height="24" rx="3" fill="#1e293b" stroke="#475569" />
@@ -62,8 +62,10 @@ export function BitaxeSvg({ size = 128, status = "idle" }: ArtProps) {
     <svg width={size} height={size * 0.72} viewBox="0 0 180 130" fill="none" aria-hidden="true">
       <rect x="16" y="16" width="148" height="98" rx="10" fill="#0b1220" stroke="#334155" strokeWidth="2" />
       <circle cx="70" cy="65" r="34" fill="#05070c" stroke={activeColor} strokeWidth="2" />
-      <circle cx="70" cy="65" r="10" fill="#1e293b" stroke={activeColor} strokeWidth="1.5" />
-      <path d="M70 35v16M70 79v16M40 65h16M84 65h16" stroke="#475569" strokeWidth="3" strokeLinecap="round" />
+      <g className={status === "flashing" ? "svg-spin-fast" : "svg-spin-slow"} style={{ transformBox: "fill-box" }}>
+        <circle cx="70" cy="65" r="10" fill="#1e293b" stroke={activeColor} strokeWidth="1.5" />
+        <path d="M70 35v16M70 79v16M40 65h16M84 65h16" stroke="#64748b" strokeWidth="3" strokeLinecap="round" />
+      </g>
       <rect x="116" y="28" width="36" height="26" rx="4" fill="#05070c" stroke="#475569" />
       <path d="M122 38h24M122 45h16" stroke={activeColor} strokeWidth="2" strokeLinecap="round" />
       <rect x="120" y="72" width="28" height="28" rx="4" fill="#1e293b" stroke="#475569" />
@@ -83,9 +85,9 @@ export function Nano3sSvg({ size = 128, status = "idle" }: ArtProps) {
     <svg width={size} height={size * 0.72} viewBox="0 0 180 130" fill="none" aria-hidden="true">
       <rect x="24" y="12" width="132" height="106" rx="14" fill="#0b1220" stroke="#334155" strokeWidth="2" />
       <circle cx="90" cy="60" r="34" fill="#05070c" stroke={activeColor} strokeWidth="3" />
-      <circle cx="90" cy="60" r="24" stroke={activeColor} strokeOpacity="0.3" strokeWidth="1.5" strokeDasharray="4 4" />
+      <circle cx="90" cy="60" r="24" stroke={activeColor} strokeOpacity="0.4" strokeWidth="1.5" strokeDasharray="4 4" className={status === "flashing" ? "svg-spin-fast" : "svg-spin-slow"} style={{ transformBox: "fill-box" }} />
       <path d="M90 46v28M84 52h10a5 5 0 0 1 0 10H84m0 0h11a5 5 0 0 1 0 10H84" stroke={activeColor} strokeWidth="2.5" strokeLinecap="round" />
-      <rect x="46" y="102" width="88" height="5" rx="2.5" fill={activeColor} fillOpacity="0.8" />
+      <rect x="46" y="102" width="88" height="5" rx="2.5" fill={activeColor} className="svg-pulse" />
     </svg>
   );
 }
@@ -102,7 +104,8 @@ export function Nano3sBleSvg({ size = 128, status = "idle" }: ArtProps) {
       <rect x="28" y="18" width="96" height="94" rx="12" fill="#0b1220" stroke="#334155" strokeWidth="2" />
       <circle cx="76" cy="65" r="26" fill="#05070c" stroke={activeColor} strokeWidth="2.5" />
       <path d="M72 52l12 10-12 10V42l12 10-12 10" stroke={activeColor} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M134 45c8 12 8 28 0 40M145 36c12 18 12 40 0 58" stroke={activeColor} strokeWidth="2.2" strokeLinecap="round" opacity="0.85" />
+      <path d="M134 45c8 12 8 28 0 40" stroke={activeColor} strokeWidth="2.2" strokeLinecap="round" className="svg-rf-1" />
+      <path d="M145 36c12 18 12 40 0 58" stroke={activeColor} strokeWidth="2.2" strokeLinecap="round" className="svg-rf-2" />
     </svg>
   );
 }

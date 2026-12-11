@@ -1,10 +1,10 @@
 :root {
-  --bg: #06080d;
-  --surface: rgba(12, 17, 29, 0.86);
-  --surface-elevated: rgba(18, 25, 42, 0.92);
-  --surface-terminal: #05070c;
-  --border: rgba(148, 163, 184, 0.14);
-  --border-strong: rgba(148, 163, 184, 0.26);
+  --bg: #05070c;
+  --surface: rgba(10, 14, 26, 0.68);
+  --surface-elevated: rgba(15, 22, 38, 0.78);
+  --surface-terminal: rgba(5, 7, 12, 0.85);
+  --border: rgba(148, 163, 184, 0.16);
+  --border-strong: rgba(148, 163, 184, 0.28);
   --text: #f1f5f9;
   --text-secondary: #94a3b8;
   --text-muted: #64748b;
@@ -906,4 +906,201 @@ details.disclosure summary {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* --- Futuristic Interactive Backdrop & Purple Plasma Halo --- */
+.interactive-backdrop {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.ambient-nebula {
+  position: absolute;
+  inset: -10%;
+  background:
+    radial-gradient(circle 540px at 18% 20%, rgba(139, 92, 246, 0.14), transparent 70%),
+    radial-gradient(circle 480px at 82% 75%, rgba(168, 85, 247, 0.12), transparent 70%);
+  animation: nebulaFloat 14s ease-in-out infinite alternate;
+}
+
+@keyframes nebulaFloat {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(-1.5%, 1.5%, 0) scale(1.04); }
+}
+
+.cursor-halo-outer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 620px;
+  height: 620px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(168, 85, 247, 0.36) 0%,
+    rgba(124, 58, 237, 0.2) 34%,
+    rgba(91, 33, 182, 0.07) 58%,
+    transparent 74%
+  );
+  filter: blur(28px);
+  will-change: transform;
+  mix-blend-mode: screen;
+}
+
+.cursor-halo-core {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 260px;
+  height: 260px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(216, 180, 254, 0.34) 0%,
+    rgba(168, 85, 247, 0.22) 45%,
+    transparent 74%
+  );
+  filter: blur(14px);
+  will-change: transform;
+  mix-blend-mode: screen;
+}
+
+.pcb-reveal-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(168, 85, 247, 0.22) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(168, 85, 247, 0.22) 1px, transparent 1px),
+    radial-gradient(circle at 12px 12px, rgba(192, 132, 252, 0.35) 1.2px, transparent 1.2px);
+  background-size: 48px 48px, 48px 48px, 24px 24px;
+  -webkit-mask-image: radial-gradient(
+    circle 340px at var(--mx, 50vw) var(--my, 35vh),
+    rgba(0, 0, 0, 0.95) 0%,
+    rgba(0, 0, 0, 0.45) 45%,
+    transparent 75%
+  );
+  mask-image: radial-gradient(
+    circle 340px at var(--mx, 50vw) var(--my, 35vh),
+    rgba(0, 0, 0, 0.95) 0%,
+    rgba(0, 0, 0, 0.45) 45%,
+    transparent 75%
+  );
+}
+
+/* Frosted Glass Specular Sheen on Cards */
+.step-card,
+.rail-card,
+.hw-tab {
+  position: relative;
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+}
+
+.step-card::after,
+.rail-card::after,
+.hw-tab::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  background: radial-gradient(
+    280px circle at var(--card-x, 50%) var(--card-y, 50%),
+    rgba(192, 132, 252, 0.14),
+    transparent 70%
+  );
+  transition: opacity 200ms ease;
+}
+
+.step-card:hover::after,
+.rail-card:hover::after,
+.hw-tab:hover::after {
+  opacity: 1;
+}
+
+/* Tab Panel Entrance */
+.workbench {
+  animation: panelReveal 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes panelReveal {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Hardware Visualizer Reticle & Scanline */
+.hw-stage {
+  perspective: 700px;
+  overflow: hidden;
+}
+
+.hw-stage::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(168, 85, 247, 0.08) 50%,
+    transparent 100%
+  );
+  height: 45%;
+  animation: hudScan 4.5s linear infinite;
+}
+
+@keyframes hudScan {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(260%); }
+}
+
+.hw-tilt-inner {
+  transition: transform 140ms ease-out;
+  transform-style: preserve-3d;
+}
+
+.reticle {
+  pointer-events: none;
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-color: var(--accent);
+  opacity: 0.75;
+}
+.reticle.tl { top: 8px; left: 8px; border-top: 2px solid; border-left: 2px solid; }
+.reticle.tr { top: 8px; right: 8px; border-top: 2px solid; border-right: 2px solid; }
+.reticle.bl { bottom: 8px; left: 8px; border-bottom: 2px solid; border-left: 2px solid; }
+.reticle.br { bottom: 8px; right: 8px; border-bottom: 2px solid; border-right: 2px solid; }
+
+/* Living SVG Animations */
+.svg-spin-slow {
+  transform-origin: center;
+  animation: svgSpin 9s linear infinite;
+}
+.svg-spin-fast {
+  transform-origin: center;
+  animation: svgSpin 1.2s linear infinite;
+}
+@keyframes svgSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.svg-pulse {
+  animation: svgPulse 2.4s ease-in-out infinite;
+}
+@keyframes svgPulse {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+.svg-rf-1 { animation: rfWave 2.2s ease-out infinite; }
+.svg-rf-2 { animation: rfWave 2.2s ease-out 0.45s infinite; }
+@keyframes rfWave {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
 }

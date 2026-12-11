@@ -7,6 +7,7 @@ import {
   Nano3sSvg,
   NerdQxSvg,
 } from "./components/HardwareArt";
+import { InteractiveBackdrop } from "./components/InteractiveBackdrop";
 import { NerdQxPanel } from "./components/NerdQxPanel";
 import { BitaxePanel } from "./components/BitaxePanel";
 import { Nano3sFlashPanel } from "./components/Nano3sFlashPanel";
@@ -24,8 +25,19 @@ export default function App() {
   const isSecure = typeof window !== "undefined" && window.isSecureContext;
   const allReady = isSecure && hasSerial && hasUsb && hasBle;
 
+  const handleShellPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const target = (e.target as HTMLElement | null)?.closest<HTMLElement>(
+      ".step-card, .rail-card, .hw-tab"
+    );
+    if (!target) return;
+    const rect = target.getBoundingClientRect();
+    target.style.setProperty("--card-x", `${e.clientX - rect.left}px`);
+    target.style.setProperty("--card-y", `${e.clientY - rect.top}px`);
+  };
+
   return (
-    <div className="app-shell" data-theme={tab}>
+    <div className="app-shell" data-theme={tab} onPointerMove={handleShellPointerMove}>
+      <InteractiveBackdrop />
       <div className="ambient-aura" />
 
       <div className="app-container">
