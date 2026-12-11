@@ -1128,73 +1128,25 @@ details.disclosure summary {
 
 @media (min-width: 980px) {
   .app-container {
-    padding: 24px 44px 56px;
+    padding: 24px 32px 56px;
   }
 
   .workbench {
-    gap: 32px;
-  }
-
-  .topbar {
-    transform: perspective(1100px) rotateX(7deg);
-    transform-origin: top center;
-  }
-
-  .status-popover {
-    transform: perspective(850px) rotateY(-10deg) rotateX(3deg);
-    transform-origin: top right;
-    border-right: 3px solid var(--accent);
-  }
-
-  .hw-tab:nth-child(1) {
-    transform: perspective(850px) rotateY(16deg) rotateX(5deg) rotateZ(-0.8deg);
-  }
-  .hw-tab:nth-child(2) {
-    transform: perspective(850px) rotateY(6deg) rotateX(3deg);
-  }
-  .hw-tab:nth-child(3) {
-    transform: perspective(850px) rotateY(-6deg) rotateX(3deg);
-  }
-  .hw-tab:nth-child(4) {
-    transform: perspective(850px) rotateY(-16deg) rotateX(5deg) rotateZ(0.8deg);
+    gap: 20px;
   }
 
   .hw-tab:hover,
   .hw-tab.active {
-    transform: perspective(850px) rotateY(0deg) rotateX(0deg) translateY(-3px);
+    transform: translateY(-2px);
   }
 
-  .step-card {
-    border-top: 1px solid rgba(255, 255, 255, 0.14);
-    box-shadow:
-      0 22px 44px -18px rgba(0, 0, 0, 0.85),
-      0 0 24px -14px var(--accent-glow),
-      inset 0 0 22px rgba(0, 0, 0, 0.45);
-    transform: perspective(950px) rotateY(13deg) rotateX(2.5deg) rotateZ(-0.6deg);
-    transform-origin: left center;
-    transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms ease;
-  }
-
-  .step-card:hover,
-  .step-card:focus-within {
-    transform: perspective(950px) rotateY(7deg) rotateX(1deg) rotateZ(-0.2deg) translateX(4px);
-  }
-
+  .step-card,
   .rail-card {
     border-top: 1px solid rgba(255, 255, 255, 0.14);
-    border-left: 1px solid var(--border);
-    border-right: 3px solid var(--accent);
     box-shadow:
-      0 22px 44px -18px rgba(0, 0, 0, 0.85),
-      0 0 24px -14px var(--accent-glow),
-      inset 0 0 22px rgba(0, 0, 0, 0.45);
-    transform: perspective(950px) rotateY(-15deg) rotateX(2.5deg) rotateZ(0.8deg);
-    transform-origin: right center;
-    transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms ease;
-  }
-
-  .rail-card:hover {
-    transform: perspective(950px) rotateY(-9deg) rotateX(1deg) rotateZ(0.3deg) translateX(-4px);
+      0 18px 38px -18px rgba(0, 0, 0, 0.8),
+      0 0 22px -14px var(--accent-glow),
+      inset 0 0 20px rgba(0, 0, 0, 0.4);
   }
 }
 
