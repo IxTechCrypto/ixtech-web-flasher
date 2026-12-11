@@ -37,7 +37,7 @@ export default function App() {
 
   return (
     <div className="app-shell" data-theme={tab} onPointerMove={handleShellPointerMove}>
-      <InteractiveBackdrop />
+      <InteractiveBackdrop theme={tab} />
       <div className="ambient-aura" />
 
       <div className="app-container">

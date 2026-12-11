@@ -60,24 +60,28 @@ body {
   --accent: #ff2e97;
   --accent-glow: rgba(255, 46, 151, 0.24);
   --accent-soft: rgba(255, 46, 151, 0.1);
+  --sheen: rgba(255, 46, 151, 0.11);
 }
 
 .app-shell[data-theme="bitaxe"] {
   --accent: #ffb000;
   --accent-glow: rgba(255, 176, 0, 0.24);
   --accent-soft: rgba(255, 176, 0, 0.1);
+  --sheen: rgba(255, 176, 0, 0.11);
 }
 
 .app-shell[data-theme="nano3s-flash"] {
   --accent: #f7931a;
   --accent-glow: rgba(247, 147, 26, 0.24);
   --accent-soft: rgba(247, 147, 26, 0.1);
+  --sheen: rgba(247, 147, 26, 0.11);
 }
 
 .app-shell[data-theme="nano3s-ble"] {
   --accent: #00f0ff;
   --accent-glow: rgba(0, 240, 255, 0.22);
   --accent-soft: rgba(0, 240, 255, 0.1);
+  --sheen: rgba(0, 240, 255, 0.11);
 }
 
 .ambient-aura {
@@ -947,8 +951,8 @@ details.disclosure summary {
   border-radius: inherit;
   opacity: 0;
   background: radial-gradient(
-    280px circle at var(--card-x, 50%) var(--card-y, 50%),
-    rgba(192, 132, 252, 0.18),
+    220px circle at var(--card-x, 50%) var(--card-y, 50%),
+    var(--sheen, rgba(192, 132, 252, 0.11)),
     transparent 70%
   );
   transition: opacity 200ms ease;
@@ -984,7 +988,7 @@ details.disclosure summary {
   background: linear-gradient(
     180deg,
     transparent 0%,
-    rgba(168, 85, 247, 0.08) 50%,
+    var(--sheen, rgba(168, 85, 247, 0.08)) 50%,
     transparent 100%
   );
   height: 45%;

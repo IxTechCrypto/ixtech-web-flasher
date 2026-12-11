@@ -1,7 +1,22 @@
 import { useEffect, useRef } from "react";
+import type { FlasherTab } from "../App";
 
-export function InteractiveBackdrop() {
+const THEME_RGB: Record<FlasherTab, { main: string; soft: string }> = {
+  nerdqx: { main: "255, 46, 151", soft: "244, 114, 182" },
+  bitaxe: { main: "255, 176, 0", soft: "253, 224, 71" },
+  "nano3s-flash": { main: "247, 147, 26", soft: "251, 191, 36" },
+  "nano3s-ble": { main: "0, 240, 255", soft: "103, 232, 249" },
+};
+
+export function InteractiveBackdrop({ theme }: { theme: FlasherTab }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const themeRef = useRef(THEME_RGB[theme]);
+  const redrawRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    themeRef.current = THEME_RGB[theme];
+    redrawRef.current?.();
+  }, [theme]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -25,47 +40,36 @@ export function InteractiveBackdrop() {
     let rafId = 0;
     let running = false;
 
-    const resize = () => {
-      width = window.innerWidth;
-      height = window.innerHeight;
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.floor(width * dpr);
-      canvas.height = Math.floor(height * dpr);
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      draw();
-    };
-
     const draw = () => {
+      const { main, soft } = themeRef.current;
       ctx.clearRect(0, 0, width, height);
 
-      // 1. Outer purple plasma bloom
-      const outerR = 380 * flare;
+      // 1. Subtle outer halo matching active hardware color
+      const outerR = 230 * flare;
       const outerGrad = ctx.createRadialGradient(currentX, currentY, 0, currentX, currentY, outerR);
-      outerGrad.addColorStop(0, "rgba(147, 51, 234, 0.34)");
-      outerGrad.addColorStop(0.38, "rgba(124, 58, 237, 0.16)");
-      outerGrad.addColorStop(0.68, "rgba(88, 28, 135, 0.05)");
+      outerGrad.addColorStop(0, `rgba(${main}, 0.18)`);
+      outerGrad.addColorStop(0.42, `rgba(${main}, 0.08)`);
+      outerGrad.addColorStop(0.75, `rgba(${main}, 0.02)`);
       outerGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = outerGrad;
       ctx.beginPath();
       ctx.arc(currentX, currentY, outerR, 0, Math.PI * 2);
       ctx.fill();
 
-      // 2. Inner bright violet-magenta core
-      const coreR = 150 * flare;
+      // 2. Compact inner core
+      const coreR = 90 * flare;
       const coreGrad = ctx.createRadialGradient(currentX, currentY, 0, currentX, currentY, coreR);
-      coreGrad.addColorStop(0, "rgba(216, 180, 254, 0.38)");
-      coreGrad.addColorStop(0.45, "rgba(192, 132, 252, 0.22)");
-      coreGrad.addColorStop(1, "rgba(168, 85, 247, 0)");
+      coreGrad.addColorStop(0, `rgba(${soft}, 0.20)`);
+      coreGrad.addColorStop(0.5, `rgba(${main}, 0.10)`);
+      coreGrad.addColorStop(1, `rgba(${main}, 0)`);
       ctx.fillStyle = coreGrad;
       ctx.beginPath();
       ctx.arc(currentX, currentY, coreR, 0, Math.PI * 2);
       ctx.fill();
 
-      // 3. Illuminated PCB grid & pad nodes strictly within 280px of cursor
+      // 3. Illuminated PCB grid & pad nodes strictly within 175px of cursor
       const gridStep = 44;
-      const maxDist = 280;
+      const maxDist = 175;
       const minX = Math.max(0, Math.floor((currentX - maxDist) / gridStep) * gridStep);
       const maxX = Math.min(width, Math.ceil((currentX + maxDist) / gridStep) * gridStep);
       const minY = Math.max(0, Math.floor((currentY - maxDist) / gridStep) * gridStep);
@@ -79,9 +83,9 @@ export function InteractiveBackdrop() {
           const dist = Math.hypot(dx, dy);
           if (dist > maxDist) continue;
           const falloff = Math.pow(1 - dist / maxDist, 2);
-          const lineAlpha = falloff * 0.42;
+          const lineAlpha = falloff * 0.22;
 
-          ctx.strokeStyle = `rgba(192, 132, 252, ${lineAlpha.toFixed(3)})`;
+          ctx.strokeStyle = `rgba(${main}, ${lineAlpha.toFixed(3)})`;
           if (gx + gridStep <= maxX) {
             ctx.beginPath();
             ctx.moveTo(gx, gy);
@@ -95,21 +99,35 @@ export function InteractiveBackdrop() {
             ctx.stroke();
           }
 
-          ctx.fillStyle = `rgba(216, 180, 254, ${(falloff * 0.65).toFixed(3)})`;
+          ctx.fillStyle = `rgba(${soft}, ${(falloff * 0.36).toFixed(3)})`;
           ctx.beginPath();
-          ctx.arc(gx, gy, 1.5, 0, Math.PI * 2);
+          ctx.arc(gx, gy, 1.3, 0, Math.PI * 2);
           ctx.fill();
         }
       }
 
-      // 4. Click shockwave ring
+      // 4. Subtle click shockwave ring
       if (ringAlpha > 0.01) {
-        ctx.strokeStyle = `rgba(216, 180, 254, ${ringAlpha.toFixed(3)})`;
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = `rgba(${soft}, ${ringAlpha.toFixed(3)})`;
+        ctx.lineWidth = 1.25;
         ctx.beginPath();
         ctx.arc(currentX, currentY, ringRadius, 0, Math.PI * 2);
         ctx.stroke();
       }
+    };
+
+    redrawRef.current = draw;
+
+    const resize = () => {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw();
     };
 
     const tick = () => {
@@ -118,8 +136,8 @@ export function InteractiveBackdrop() {
       flare += (1 - flare) * 0.12;
 
       if (ringAlpha > 0.01) {
-        ringRadius += (240 - ringRadius) * 0.12;
-        ringAlpha *= 0.9;
+        ringRadius += (150 - ringRadius) * 0.14;
+        ringAlpha *= 0.88;
       } else {
         ringAlpha = 0;
       }
@@ -155,9 +173,9 @@ export function InteractiveBackdrop() {
     const onPointerDown = (e: PointerEvent) => {
       targetX = e.clientX;
       targetY = e.clientY;
-      flare = 1.2;
-      ringRadius = 12;
-      ringAlpha = 0.55;
+      flare = 1.15;
+      ringRadius = 10;
+      ringAlpha = 0.32;
       startLoop();
     };
 
@@ -169,6 +187,7 @@ export function InteractiveBackdrop() {
     window.addEventListener("resize", resize, { passive: true });
 
     return () => {
+      redrawRef.current = null;
       cancelAnimationFrame(rafId);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerdown", onPointerDown);
