@@ -1,5 +1,5 @@
 import { Bluetooth, CheckCircle2, ChevronDown, Cpu, Usb, AlertTriangle } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   BitaxeSvg,
   MujinaEmblem,
@@ -18,7 +18,6 @@ export type FlasherTab = "nerdqx" | "bitaxe" | "nano3s-flash" | "nano3s-ble";
 export default function App() {
   const [tab, setTab] = useState<FlasherTab>("nerdqx");
   const [showCaps, setShowCaps] = useState(false);
-  const visorRef = useRef<HTMLDivElement>(null);
 
   const hasSerial = typeof navigator !== "undefined" && "serial" in navigator;
   const hasUsb = typeof navigator !== "undefined" && "usb" in navigator;
@@ -27,12 +26,6 @@ export default function App() {
   const allReady = isSecure && hasSerial && hasUsb && hasBle;
 
   const handleShellPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (visorRef.current && window.innerWidth >= 980) {
-      const px = 46 + (e.clientX / window.innerWidth) * 8;
-      const py = 38 + (e.clientY / window.innerHeight) * 8;
-      visorRef.current.style.setProperty("--persp-x", `${px.toFixed(2)}%`);
-      visorRef.current.style.setProperty("--persp-y", `${py.toFixed(2)}%`);
-    }
     const target = (e.target as HTMLElement | null)?.closest<HTMLElement>(
       ".step-card, .rail-card, .hw-tab"
     );
@@ -47,7 +40,7 @@ export default function App() {
       <InteractiveBackdrop theme={tab} />
       <div className="ambient-aura" />
 
-      <div ref={visorRef} className="visor-scene">
+      <div className="visor-scene">
         <div className="app-container">
         <header className="topbar">
           <div className="brand">
