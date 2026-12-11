@@ -17,7 +17,8 @@
   --amber: #f59e0b;
   --red: #ef4444;
 
-  --font-display: "Chakra Petch", sans-serif;
+  --font-display: "Orbitron", "Quantico", sans-serif;
+  --font-hud: "Quantico", sans-serif;
   --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
 
@@ -749,16 +750,23 @@ summary:focus-visible {
 
 .progress-track {
   width: 100%;
-  height: 10px;
-  background: rgba(6, 8, 13, 0.9);
+  height: 11px;
+  background: rgba(6, 8, 13, 0.92);
   border: 1px solid var(--border-strong);
-  border-radius: 999px;
+  transform: skewX(-18deg);
   overflow: hidden;
 }
 
 .progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, var(--accent), var(--green-bright));
+  background: repeating-linear-gradient(
+    90deg,
+    var(--accent) 0px,
+    var(--accent) 10px,
+    rgba(6, 8, 13, 0.45) 10px,
+    rgba(6, 8, 13, 0.45) 13px
+  );
+  box-shadow: 0 0 14px var(--accent-glow);
   transition: width 150ms ease;
 }
 
@@ -1045,4 +1053,133 @@ details.disclosure summary {
 @keyframes rfWave {
   0%, 100% { opacity: 0.35; }
   50% { opacity: 1; }
+}
+
+/* --- 3D CyberArch Visor Cockpit & Chamfered Chrome --- */
+.visor-scene {
+  position: relative;
+  z-index: 1;
+  perspective: 1450px;
+  perspective-origin: var(--persp-x, 50%) var(--persp-y, 42%);
+}
+
+.app-container {
+  max-width: 1240px;
+  padding: 24px 36px 56px;
+}
+
+.step-card,
+.rail-card {
+  border-radius: 2px;
+  border-left: 3px solid var(--accent);
+  clip-path: polygon(
+    0 0,
+    calc(100% - 16px) 0,
+    100% 16px,
+    100% 100%,
+    16px 100%,
+    0 calc(100% - 16px)
+  );
+  box-shadow:
+    0 22px 44px -18px rgba(0, 0, 0, 0.85),
+    0 0 24px -14px var(--accent-glow);
+}
+
+.hw-tab {
+  border-radius: 2px;
+  clip-path: polygon(
+    0 0,
+    calc(100% - 12px) 0,
+    100% 12px,
+    100% 100%,
+    12px 100%,
+    0 calc(100% - 12px)
+  );
+}
+
+.btn-accent {
+  border-radius: 2px;
+  clip-path: polygon(
+    0 0,
+    calc(100% - 10px) 0,
+    100% 10px,
+    100% 100%,
+    10px 100%,
+    0 calc(100% - 10px)
+  );
+}
+
+.optic-switch {
+  animation: opticFlash 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes opticFlash {
+  0% {
+    opacity: 0.45;
+    transform: translateX(-6px) skewX(-1.5deg);
+    filter: brightness(1.3);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) skewX(0deg);
+    filter: brightness(1);
+  }
+}
+
+@media (min-width: 980px) {
+  .topbar {
+    transform: rotateX(5deg) translateZ(6px);
+    transform-origin: top center;
+  }
+
+  .hw-tabs {
+    transform-style: preserve-3d;
+  }
+
+  .hw-tab:nth-child(1) {
+    transform: rotateY(9deg) rotateX(3deg) translateZ(10px);
+  }
+  .hw-tab:nth-child(2) {
+    transform: rotateY(3deg) rotateX(1.5deg) translateZ(0px);
+  }
+  .hw-tab:nth-child(3) {
+    transform: rotateY(-3deg) rotateX(1.5deg) translateZ(0px);
+  }
+  .hw-tab:nth-child(4) {
+    transform: rotateY(-9deg) rotateX(3deg) translateZ(10px);
+  }
+
+  .hw-tab:hover,
+  .hw-tab.active {
+    transform: translateZ(22px) rotateX(0deg) rotateY(0deg);
+  }
+
+  .workbench {
+    transform-style: preserve-3d;
+  }
+
+  .workbench-main {
+    transform: rotateY(4.5deg) rotateX(1.2deg);
+    transform-origin: left center;
+    transform-style: preserve-3d;
+    transition: transform 220ms ease;
+  }
+
+  .step-card:hover,
+  .step-card:focus-within {
+    transform: translateZ(12px);
+  }
+
+  .workbench-rail {
+    transform: rotateY(-8.5deg) rotateX(1.5deg);
+    transform-origin: right center;
+    transform-style: preserve-3d;
+    transition: transform 220ms ease;
+  }
+}
+
+@media (max-width: 979px) {
+  .app-container {
+    padding: 18px 14px 44px;
+  }
 }

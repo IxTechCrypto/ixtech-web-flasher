@@ -40,9 +40,70 @@ export function InteractiveBackdrop({ theme }: { theme: FlasherTab }) {
     let rafId = 0;
     let running = false;
 
+    const drawPerspectivePlanes = (main: string, soft: string) => {
+      const nx = width > 0 ? (currentX / width - 0.5) : 0;
+      const ny = height > 0 ? (currentY / height - 0.5) : 0;
+      const vx = width * 0.5 - nx * 42;
+      const vy = height * 0.44 - ny * 26;
+
+      // Subtle horizon glow seam
+      const seam = ctx.createLinearGradient(0, vy - 28, 0, vy + 28);
+      seam.addColorStop(0, "rgba(0, 0, 0, 0)");
+      seam.addColorStop(0.5, `rgba(${main}, 0.08)`);
+      seam.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = seam;
+      ctx.fillRect(0, vy - 28, width, 56);
+
+      ctx.lineWidth = 1;
+      // Converging 3D floor & ceiling depth rails
+      const railCount = 14;
+      for (let i = -railCount; i <= railCount; i++) {
+        const spread = i / railCount;
+        const floorX = vx + spread * width * 1.15;
+        const ceilX = vx + spread * width * 1.05;
+        const alpha = 0.045 + (1 - Math.abs(spread)) * 0.055;
+
+        ctx.strokeStyle = `rgba(${main}, ${alpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(vx, vy);
+        ctx.lineTo(floorX, height);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(${main}, ${(alpha * 0.65).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(vx, vy);
+        ctx.lineTo(ceilX, 0);
+        ctx.stroke();
+      }
+
+      // Exponentially spaced horizontal depth lines
+      const steps = 8;
+      for (let s = 1; s <= steps; s++) {
+        const t = Math.pow(s / steps, 2.2);
+        const yFloor = vy + t * (height - vy);
+        const yCeil = vy - t * vy;
+        const alpha = 0.03 + t * 0.08;
+
+        ctx.strokeStyle = `rgba(${soft}, ${alpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(0, yFloor);
+        ctx.lineTo(width, yFloor);
+        ctx.stroke();
+
+        ctx.strokeStyle = `rgba(${soft}, ${(alpha * 0.55).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(0, yCeil);
+        ctx.lineTo(width, yCeil);
+        ctx.stroke();
+      }
+    };
+
     const draw = () => {
       const { main, soft } = themeRef.current;
       ctx.clearRect(0, 0, width, height);
+
+      // 0. 3D Vanishing-Point Floor & Ceiling Wireframe
+      drawPerspectivePlanes(main, soft);
 
       // 1. Subtle outer halo matching active hardware color
       const outerR = 230 * flare;

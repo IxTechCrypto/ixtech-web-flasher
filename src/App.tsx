@@ -1,5 +1,5 @@
 import { Bluetooth, CheckCircle2, ChevronDown, Cpu, Usb, AlertTriangle } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   BitaxeSvg,
   MujinaEmblem,
@@ -18,6 +18,7 @@ export type FlasherTab = "nerdqx" | "bitaxe" | "nano3s-flash" | "nano3s-ble";
 export default function App() {
   const [tab, setTab] = useState<FlasherTab>("nerdqx");
   const [showCaps, setShowCaps] = useState(false);
+  const visorRef = useRef<HTMLDivElement>(null);
 
   const hasSerial = typeof navigator !== "undefined" && "serial" in navigator;
   const hasUsb = typeof navigator !== "undefined" && "usb" in navigator;
@@ -26,6 +27,12 @@ export default function App() {
   const allReady = isSecure && hasSerial && hasUsb && hasBle;
 
   const handleShellPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (visorRef.current && window.innerWidth >= 980) {
+      const px = 46 + (e.clientX / window.innerWidth) * 8;
+      const py = 38 + (e.clientY / window.innerHeight) * 8;
+      visorRef.current.style.setProperty("--persp-x", `${px.toFixed(2)}%`);
+      visorRef.current.style.setProperty("--persp-y", `${py.toFixed(2)}%`);
+    }
     const target = (e.target as HTMLElement | null)?.closest<HTMLElement>(
       ".step-card, .rail-card, .hw-tab"
     );
@@ -40,7 +47,8 @@ export default function App() {
       <InteractiveBackdrop theme={tab} />
       <div className="ambient-aura" />
 
-      <div className="app-container">
+      <div ref={visorRef} className="visor-scene">
+        <div className="app-container">
         <header className="topbar">
           <div className="brand">
             <div className="brand-mark">
@@ -183,7 +191,7 @@ export default function App() {
           </button>
         </nav>
 
-        <main>
+        <main key={tab} className="optic-switch">
           {tab === "nerdqx" && <NerdQxPanel />}
           {tab === "bitaxe" && <BitaxePanel />}
           {tab === "nano3s-flash" && (
@@ -196,6 +204,7 @@ export default function App() {
           <CheckCircle2 size={12} style={{ verticalAlign: "middle", marginRight: 6 }} />
           Runs 100% locally in your browser • No firmware uploaded to any server • Mujina Open-Source Ecosystem
         </footer>
+        </div>
       </div>
     </div>
   );
