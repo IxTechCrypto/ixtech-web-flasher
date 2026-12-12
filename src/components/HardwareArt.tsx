@@ -220,7 +220,7 @@ export function Nano3sBleSvg({ size = 128, status = "idle" }: ArtProps) {
         strokeWidth="1.75"
       />
 
-      {/* Concentric left circular LCD screen with Bluetooth rune */}
+      {/* Concentric left circular LCD screen with centered Bluetooth rune */}
       <circle
         cx="129"
         cy="57"
@@ -230,9 +230,9 @@ export function Nano3sBleSvg({ size = 128, status = "idle" }: ArtProps) {
         strokeWidth="2"
       />
       <path
-        d="M126 50.5l6.5 5.2-6.5 5.2V45.5l6.5 5.2-6.5 5.2"
+        d="M124.8 52.8L133.2 61.2L129 65.4V48.6L133.2 52.8L124.8 61.2"
         stroke={activeColor}
-        strokeWidth="1.7"
+        strokeWidth="1.65"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
