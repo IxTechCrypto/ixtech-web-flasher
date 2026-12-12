@@ -1,17 +1,18 @@
 import {
-  Download,
   Eye,
   EyeOff,
   HardDriveDownload,
   RefreshCw,
-  ShieldCheck,
   Terminal,
   Usb,
   Wifi,
   Zap,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
-import { translateHardwareError, type TranslatedDiagnostic } from "../lib/diagnostics/errorTranslator";
+import {
+  translateHardwareError,
+  type TranslatedDiagnostic,
+} from "../lib/diagnostics/errorTranslator";
 import {
   classifyUsbIdentity,
   detectAsic,
@@ -49,14 +50,14 @@ import {
   type FirmwareManifest,
   type FirmwareManifestEntry,
 } from "../lib/firmware/manifest";
-import { ConsolePanel } from "./ConsolePanel";
+import { CommandDeck } from "./CommandDeck";
 import { DiagnosticCard } from "./DiagnosticCard";
 import { FileDropzone } from "./FileDropzone";
 import { NerdQxSvg, type HardwareStatus } from "./HardwareArt";
 import { HandoffCard } from "./HandoffCard";
-import { StepCard } from "./StepCard";
 
-type FirmwareMode = "official" | "merged" | "multi";
+const CUSTOM_LOCAL_ID = "__custom_local__";
+const MULTI_SEG_ID = "__multi_segment__";
 
 function triggerBlobDownload(data: Uint8Array, filename: string): void {
   const blob = new Blob([data as BlobPart], { type: "application/octet-stream" });
@@ -71,9 +72,8 @@ function triggerBlobDownload(data: Uint8Array, filename: string): void {
 }
 
 export function NerdQxPanel() {
-  const [mode, setMode] = useState<FirmwareMode>("official");
   const [manifest, setManifest] = useState<FirmwareManifest>(DEFAULT_FIRMWARE_MANIFEST);
-  const [selectedEntryId, setSelectedEntryId] = useState<string>("nerdqx-mujina-esp32");
+  const [selection, setSelection] = useState<string>("nerdqx-mujina-esp32");
   const [cachedOfficial, setCachedOfficial] = useState<{
     entryId: string;
     name: string;
@@ -85,8 +85,12 @@ export function NerdQxPanel() {
   } | null>(null);
 
   const [mergedFile, setMergedFile] = useState<{ name: string; data: Uint8Array } | null>(null);
-  const [bootloaderFile, setBootloaderFile] = useState<{ name: string; data: Uint8Array } | null>(null);
-  const [partTableFile, setPartTableFile] = useState<{ name: string; data: Uint8Array } | null>(null);
+  const [bootloaderFile, setBootloaderFile] = useState<{ name: string; data: Uint8Array } | null>(
+    null
+  );
+  const [partTableFile, setPartTableFile] = useState<{ name: string; data: Uint8Array } | null>(
+    null
+  );
   const [appFile, setAppFile] = useState<{ name: string; data: Uint8Array } | null>(null);
 
   const [port, setPort] = useState<SerialPort | null>(null);
@@ -95,8 +99,9 @@ export function NerdQxPanel() {
   const [asic, setAsic] = useState<AsicIdentity | null>(null);
   const [eraseAll, setEraseAll] = useState(false);
 
-  // NVS Wi-Fi & Stratum seeding state
-  const [seedNvsDuringFlash, setSeedNvsDuringFlash] = useState(false);
+  // Optional USB Wi-Fi & Stratum seeding (collapsed to 1 toggle row by default)
+  const [seedNvs, setSeedNvs] = useState(false);
+  const [showExtraNvs, setShowExtraNvs] = useState(false);
   const [wifiSsid, setWifiSsid] = useState("");
   const [wifiPass, setWifiPass] = useState("");
   const [showWifiPass, setShowWifiPass] = useState(false);
@@ -106,7 +111,6 @@ export function NerdQxPanel() {
   const [poolPass, setPoolPass] = useState("x");
   const [tunerProfile, setTunerProfile] = useState<MujinaTunerProfile>("efficient");
   const [uiTheme, setUiTheme] = useState<MujinaUiTheme>("cyberpunk");
-  const [nvsOpen, setNvsOpen] = useState(false);
   const [importedNvs, setImportedNvs] = useState<Partial<MujinaNvsConfig> | null>(null);
 
   const [elfError, setElfError] = useState<string | null>(null);
@@ -127,25 +131,23 @@ export function NerdQxPanel() {
       .then((loaded) => {
         if (active) setManifest(loaded);
       })
-      .catch(() => {
-        // Keep DEFAULT_FIRMWARE_MANIFEST on offline/fetch failure
-      });
+      .catch(() => {});
     return () => {
       active = false;
     };
   }, []);
 
-  const officialEntries = useMemo(
-    () => getEntriesForTarget(manifest, "nerdqx"),
-    [manifest]
-  );
-
+  const officialEntries = useMemo(() => getEntriesForTarget(manifest, "nerdqx"), [manifest]);
+  const isCustomLocal = selection === CUSTOM_LOCAL_ID;
+  const isMultiSeg = selection === MULTI_SEG_ID;
   const selectedEntry: FirmwareManifestEntry | undefined = useMemo(
-    () => officialEntries.find((e) => e.id === selectedEntryId) ?? officialEntries[0],
-    [officialEntries, selectedEntryId]
+    () =>
+      !isCustomLocal && !isMultiSeg
+        ? officialEntries.find((e) => e.id === selection) ?? officialEntries[0]
+        : undefined,
+    [isCustomLocal, isMultiSeg, officialEntries, selection]
   );
-
-  const isStockChannel = mode === "official" && selectedEntry?.channel === "stock";
+  const isStockChannel = selectedEntry?.channel === "stock";
 
   const appendLog = (line: string) => {
     setLogs((prev) => [...prev.slice(-200), `[${new Date().toLocaleTimeString()}] ${line}`]);
@@ -163,7 +165,7 @@ export function NerdQxPanel() {
       setter(null);
       setElfError(`"${file.name}" is a raw ELF binary. Convert it to a merged .bin first:`);
       setElfCmd(
-        `espflash save-image --chip esp32s3 --merge --partition-table partitions.csv --flash-size 16mb "${file.name}" mujina-nerdqx-merged.bin`
+        `espflash save-image --chip esp32s3 --merge --skip-padding --partition-table partitions.csv --flash-size 16mb "${file.name}" mujina-nerdqx-merged.bin`
       );
       return;
     }
@@ -181,10 +183,7 @@ export function NerdQxPanel() {
   };
 
   const buildNvsConfigFromForm = (): MujinaNvsConfig => {
-    const cfg: MujinaNvsConfig = {
-      tunerProfile,
-      uiTheme,
-    };
+    const cfg: MujinaNvsConfig = { tunerProfile, uiTheme };
     if (wifiSsid.trim()) cfg.wifiSsid = wifiSsid.trim();
     if (wifiPass.length > 0) cfg.wifiPass = wifiPass;
     if (poolHost.trim()) cfg.poolHost = poolHost.trim();
@@ -197,7 +196,7 @@ export function NerdQxPanel() {
     return cfg;
   };
 
-  const preloadOfficialBinary = async (): Promise<{ name: string; data: Uint8Array } | null> => {
+  const fetchSelectedOfficial = async (): Promise<{ name: string; data: Uint8Array } | null> => {
     if (!selectedEntry) return null;
     if (cachedOfficial && cachedOfficial.entryId === selectedEntry.id) {
       return { name: cachedOfficial.name, data: cachedOfficial.data };
@@ -206,7 +205,7 @@ export function NerdQxPanel() {
     setUnavailableInfo(null);
     setDiag(null);
     setProgress(0);
-    setProgressLabel(`Downloading ${selectedEntry.label}...`);
+    setProgressLabel(`Fetching ${selectedEntry.label}...`);
     appendLog(`Fetching ${selectedEntry.label} (${selectedEntry.version})...`);
 
     try {
@@ -228,7 +227,7 @@ export function NerdQxPanel() {
           message: err.message,
           fallbackUrl: err.fallbackReleaseUrl,
         });
-        appendLog(`Firmware download unavailable: ${err.message}`);
+        appendLog(`Cloud image unavailable: ${err.message}`);
         return null;
       }
       setDiag(translateHardwareError(err, "esp32-serial"));
@@ -237,7 +236,7 @@ export function NerdQxPanel() {
     }
   };
 
-  const connectPort = async () => {
+  const requestEspPort = async (): Promise<SerialPort | null> => {
     if (!navigator.serial) {
       setDiag(
         translateHardwareError(
@@ -245,7 +244,7 @@ export function NerdQxPanel() {
           "esp32-serial"
         )
       );
-      return;
+      return null;
     }
     setDiag(null);
     try {
@@ -257,47 +256,171 @@ export function NerdQxPanel() {
       setUsbId(id);
       setFlashDone(false);
       setDetectedIp(null);
-      appendLog(`Selected port ${id.vidHex}:${id.pidHex} (${id.product})`);
+      appendLog(`Connected USB port ${id.vidHex}:${id.pidHex} (${id.product})`);
+      return selected;
     } catch (err) {
       const translated = translateHardwareError(err, "esp32-serial");
       setDiag(translated);
       appendLog(`Port selection: ${translated.summary}`);
+      return null;
     }
   };
 
-  const runPeek = async () => {
-    if (!port || isBusy) return;
+  const hasFirmware = isCustomLocal
+    ? Boolean(mergedFile)
+    : isMultiSeg
+    ? Boolean(bootloaderFile && partTableFile && appFile)
+    : Boolean(selectedEntry);
+
+  const canStartPrimary = hasFirmware && !isBusy;
+
+  const handlePrimaryConnectAndFlash = async () => {
+    if (!canStartPrimary) return;
+
+    // 1) Resolve firmware first if official, so if a mirror isn't available yet we inform immediately
     setIsBusy(true);
+    setFlashDone(false);
+    setDetectedIp(null);
     setDiag(null);
-    appendLog("Peeking UART console for 3 seconds (115200 baud)...");
+    setProgress(0);
+
     try {
       await stopMonitorRef.current?.();
-      const text = await peekSerialConsole(port, 3000);
-      setPeekText(text);
-      const detected = detectAsic(text);
-      setAsic(detected);
-      appendLog(
-        detected
-          ? `Console peek detected: ${detected.model} (${detected.chip})`
-          : "Console peek finished (no identifiable ASIC string captured)."
-      );
+
+      let segments: Esp32Segment[];
+      if (!isCustomLocal && !isMultiSeg) {
+        const fetched = await fetchSelectedOfficial();
+        if (!fetched) {
+          return;
+        }
+        segments = [
+          {
+            address: selectedEntry?.flashOffset ?? 0x0,
+            data: fetched.data,
+            name: fetched.name,
+          },
+        ];
+      } else if (isCustomLocal && mergedFile) {
+        segments = [{ address: 0x0, data: mergedFile.data, name: mergedFile.name }];
+      } else {
+        segments = [
+          { address: 0x0, data: bootloaderFile!.data, name: "bootloader" },
+          { address: 0x8000, data: partTableFile!.data, name: "partition-table" },
+          { address: 0x10000, data: appFile!.data, name: "mujina-esp32" },
+        ];
+      }
+
+      // 2) Prompt for USB port right inside the click flow if not connected yet
+      let targetPort = port;
+      if (!targetPort) {
+        targetPort = await requestEspPort();
+        if (!targetPort) {
+          return;
+        }
+      }
+
+      // 3) Optionally splice NVS Wi-Fi & Stratum Pool config at 0x9000
+      if (!isStockChannel && seedNvs) {
+        const nvsCfg = buildNvsConfigFromForm();
+        const nvsBytes = buildMujinaNvsPartition(nvsCfg);
+        appendLog(`Seeding NVS (0x9000): ${summarizeNvsConfigRedacted(nvsCfg)}`);
+
+        if (
+          segments.length === 1 &&
+          segments[0].address === 0x0 &&
+          segments[0].data.length >= MUJINA_NVS_OFFSET + nvsBytes.length
+        ) {
+          segments = [
+            {
+              ...segments[0],
+              data: patchMergedImageWithNvs(segments[0].data, nvsBytes, MUJINA_NVS_OFFSET),
+            },
+          ];
+        } else {
+          segments = [
+            ...segments,
+            { address: MUJINA_NVS_OFFSET, data: nvsBytes, name: "mujina-nvs" },
+          ];
+        }
+      }
+
+      await flashEsp32Segments(targetPort, segments, {
+        flashSize: "16MB",
+        eraseAll,
+        onLog: appendLog,
+        onProgress: (pct, name) => {
+          setProgress(pct);
+          setProgressLabel(`Flashing ${name} (${pct}%)`);
+        },
+      });
+      setProgress(100);
+      setProgressLabel("Complete");
+      setFlashDone(true);
     } catch (err) {
       setDiag(translateHardwareError(err, "esp32-serial"));
-      appendLog(`Console peek failed: ${(err as Error).message}`);
+      appendLog(`ERROR: ${(err as Error).message}`);
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const quickWriteNvsOnly = async () => {
+    if (isBusy || (!wifiSsid.trim() && !poolUser.trim())) return;
+    let targetPort = port;
+    if (!targetPort) {
+      targetPort = await requestEspPort();
+      if (!targetPort) return;
+    }
+
+    setIsBusy(true);
+    setDiag(null);
+    setProgress(0);
+    setProgressLabel("Writing Wi-Fi & Pool NVS...");
+    try {
+      await stopMonitorRef.current?.();
+      const nvsCfg = buildNvsConfigFromForm();
+      const nvsBytes = buildMujinaNvsPartition(nvsCfg);
+      appendLog(`Quick-writing NVS (0x9000): ${summarizeNvsConfigRedacted(nvsCfg)}`);
+
+      await flashEsp32Segments(
+        targetPort,
+        [{ address: MUJINA_NVS_OFFSET, data: nvsBytes, name: "mujina-nvs" }],
+        {
+          flashSize: "16MB",
+          eraseAll: false,
+          onLog: appendLog,
+          onProgress: (pct) => {
+            setProgress(pct);
+            setProgressLabel(`Writing NVS (${pct}%)`);
+          },
+        }
+      );
+      setProgress(100);
+      setProgressLabel("Wi-Fi & Pool saved");
+      setFlashDone(true);
+    } catch (err) {
+      setDiag(translateHardwareError(err, "esp32-serial"));
+      appendLog(`NVS quick-write failed: ${(err as Error).message}`);
     } finally {
       setIsBusy(false);
     }
   };
 
   const runBackup = async (preset: BackupEsp32Preset) => {
-    if (!port || isBusy) return;
+    if (isBusy) return;
+    let targetPort = port;
+    if (!targetPort) {
+      targetPort = await requestEspPort();
+      if (!targetPort) return;
+    }
+
     setIsBusy(true);
     setDiag(null);
     setProgress(0);
     setProgressLabel(`Backing up ${preset.label}...`);
     try {
       await stopMonitorRef.current?.();
-      const { data } = await backupEsp32Flash(port, preset.address, preset.size, {
+      const { data } = await backupEsp32Flash(targetPort, preset.address, preset.size, {
         onLog: appendLog,
         onProgress: (pct) => {
           setProgress(pct);
@@ -317,20 +440,47 @@ export function NerdQxPanel() {
           if (parsed.wifiSsid || parsed.poolUser || parsed.poolHost) {
             setImportedNvs(parsed);
             appendLog(
-              `Detected existing Mujina NVS config in backup (${summarizeNvsConfigRedacted(
-                parsed
-              )}).`
+              `Detected existing Mujina NVS config in backup (${summarizeNvsConfigRedacted(parsed)}).`
             );
           }
         } catch {
-          // Ignore non-Mujina or erased NVS partitions during backup
+          // Ignore non-Mujina or blank NVS partitions
         }
       }
       setProgress(100);
-      setProgressLabel("Backup complete");
+      setProgressLabel("Backup saved");
     } catch (err) {
       setDiag(translateHardwareError(err, "esp32-serial"));
       appendLog(`Backup failed: ${(err as Error).message}`);
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const runPeek = async () => {
+    if (isBusy) return;
+    let targetPort = port;
+    if (!targetPort) {
+      targetPort = await requestEspPort();
+      if (!targetPort) return;
+    }
+    setIsBusy(true);
+    setDiag(null);
+    appendLog("Peeking UART console for 3 seconds (115200 baud)...");
+    try {
+      await stopMonitorRef.current?.();
+      const text = await peekSerialConsole(targetPort, 3000);
+      setPeekText(text);
+      const detected = detectAsic(text);
+      setAsic(detected);
+      appendLog(
+        detected
+          ? `Console peek detected: ${detected.model} (${detected.chip})`
+          : "Console peek finished (no identifiable ASIC string captured)."
+      );
+    } catch (err) {
+      setDiag(translateHardwareError(err, "esp32-serial"));
+      appendLog(`Console peek failed: ${(err as Error).message}`);
     } finally {
       setIsBusy(false);
     }
@@ -346,398 +496,288 @@ export function NerdQxPanel() {
     if (importedNvs.poolPass !== undefined) setPoolPass(importedNvs.poolPass);
     if (importedNvs.tunerProfile !== undefined) setTunerProfile(importedNvs.tunerProfile);
     if (importedNvs.uiTheme !== undefined) setUiTheme(importedNvs.uiTheme);
-    setSeedNvsDuringFlash(true);
-    setNvsOpen(true);
-    appendLog("Imported NVS configuration from flash backup into provisioning form.");
+    setSeedNvs(true);
     setImportedNvs(null);
+    appendLog("Imported NVS configuration from flash backup.");
   };
 
-  const hasFirmware =
-    mode === "official"
-      ? Boolean(selectedEntry)
-      : mode === "merged"
-      ? Boolean(mergedFile)
-      : Boolean(bootloaderFile && partTableFile && appFile);
+  const hwStatus: HardwareStatus =
+    diag?.severity === "error" || elfError
+      ? "error"
+      : flashDone
+      ? "complete"
+      : isBusy
+      ? "flashing"
+      : "idle";
 
-  const canFlash = Boolean(port) && hasFirmware && !isBusy;
-  const canQuickWriteNvs =
-    Boolean(port) && !isBusy && (wifiSsid.trim().length > 0 || poolUser.trim().length > 0);
-
-  const startFlash = async () => {
-    if (!port || !canFlash) return;
-    setIsBusy(true);
-    setFlashDone(false);
-    setDetectedIp(null);
-    setDiag(null);
-    setProgress(0);
-
-    try {
-      await stopMonitorRef.current?.();
-
-      let segments: Esp32Segment[];
-      if (mode === "official") {
-        const fetched = await preloadOfficialBinary();
-        if (!fetched) {
-          setIsBusy(false);
-          return;
-        }
-        segments = [
-          {
-            address: selectedEntry?.flashOffset ?? 0x0,
-            data: fetched.data,
-            name: fetched.name,
-          },
-        ];
-      } else if (mode === "merged" && mergedFile) {
-        segments = [{ address: 0x0, data: mergedFile.data, name: mergedFile.name }];
-      } else {
-        segments = [
-          { address: 0x0, data: bootloaderFile!.data, name: "bootloader" },
-          { address: 0x8000, data: partTableFile!.data, name: "partition-table" },
-          { address: 0x10000, data: appFile!.data, name: "mujina-esp32" },
-        ];
-      }
-
-      if (!isStockChannel && seedNvsDuringFlash) {
-        const nvsCfg = buildNvsConfigFromForm();
-        const nvsBytes = buildMujinaNvsPartition(nvsCfg);
-        appendLog(`Seeding NVS (0x9000): ${summarizeNvsConfigRedacted(nvsCfg)}`);
-
-        if (segments.length === 1 && segments[0].address === 0x0) {
-          const primary = segments[0];
-          if (primary.data.length >= MUJINA_NVS_OFFSET + nvsBytes.length) {
-            segments = [
-              {
-                ...primary,
-                data: patchMergedImageWithNvs(primary.data, nvsBytes, MUJINA_NVS_OFFSET),
-              },
-            ];
-          } else {
-            segments = [
-              primary,
-              { address: MUJINA_NVS_OFFSET, data: nvsBytes, name: "mujina-nvs" },
-            ];
-          }
-        } else {
-          segments = [
-            ...segments,
-            { address: MUJINA_NVS_OFFSET, data: nvsBytes, name: "mujina-nvs" },
-          ];
-        }
-      }
-
-      await flashEsp32Segments(port, segments, {
-        flashSize: "16MB",
-        eraseAll,
-        onLog: appendLog,
-        onProgress: (pct, name) => {
-          setProgress(pct);
-          setProgressLabel(`${name} (${pct}%)`);
-        },
-      });
-      setProgress(100);
-      setProgressLabel("Complete");
-      setFlashDone(true);
-    } catch (err) {
-      setDiag(translateHardwareError(err, "esp32-serial"));
-      appendLog(`ERROR: ${(err as Error).message}`);
-    } finally {
-      setIsBusy(false);
-    }
-  };
-
-  const quickWriteNvsOnly = async () => {
-    if (!port || !canQuickWriteNvs) return;
-    setIsBusy(true);
-    setDiag(null);
-    setProgress(0);
-    setProgressLabel("Writing NVS config...");
-    try {
-      await stopMonitorRef.current?.();
-      const nvsCfg = buildNvsConfigFromForm();
-      const nvsBytes = buildMujinaNvsPartition(nvsCfg);
-      appendLog(`Quick-writing NVS (0x9000): ${summarizeNvsConfigRedacted(nvsCfg)}`);
-
-      await flashEsp32Segments(
-        port,
-        [{ address: MUJINA_NVS_OFFSET, data: nvsBytes, name: "mujina-nvs" }],
-        {
-          flashSize: "16MB",
-          eraseAll: false,
-          onLog: appendLog,
-          onProgress: (pct, name) => {
-            setProgress(pct);
-            setProgressLabel(`${name} (${pct}%)`);
-          },
-        }
-      );
-      setProgress(100);
-      setProgressLabel("NVS config written");
-      setFlashDone(true);
-    } catch (err) {
-      setDiag(translateHardwareError(err, "esp32-serial"));
-      appendLog(`NVS quick-write failed: ${(err as Error).message}`);
-    } finally {
-      setIsBusy(false);
-    }
-  };
-
-  const hwStatus: HardwareStatus = diag?.severity === "error"
-    ? "error"
-    : flashDone
-    ? "complete"
+  const statusLabel = flashDone
+    ? "FLASHED"
     : isBusy
-    ? "flashing"
-    : elfError
-    ? "error"
-    : "idle";
+    ? "WORKING"
+    : monitorActive
+    ? "UART LIVE"
+    : port
+    ? "CONNECTED"
+    : "READY";
+
+  const primaryLabel = isBusy
+    ? progressLabel || `Flashing ${progress}%...`
+    : port
+    ? `Flash ${selectedEntry ? selectedEntry.label : "NerdQX Firmware"}`
+    : `Connect & Flash ${selectedEntry?.channel === "stock" ? "Stock AxeOS" : "NerdQX"}`;
+
+  const benchTools = (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      <div className="row-wrap" style={{ justifyContent: "space-between" }}>
+        <div className="row-wrap" style={{ gap: 8 }}>
+          <span style={{ fontSize: 12, fontFamily: "var(--font-mono)", color: "var(--text-secondary)" }}>
+            <HardDriveDownload size={13} style={{ verticalAlign: "text-bottom", marginRight: 5 }} />
+            Backup Flash:
+          </span>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => void runBackup(BACKUP_PRESET_NVS_BOOT)}
+            disabled={isBusy}
+          >
+            64 KiB Config
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => void runBackup(BACKUP_PRESET_APP_4MB)}
+            disabled={isBusy}
+          >
+            4 MiB
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => void runBackup(BACKUP_PRESET_FULL_16MB)}
+            disabled={isBusy}
+          >
+            16 MiB Full
+          </button>
+        </div>
+
+        <div className="row-wrap" style={{ gap: 8 }}>
+          <button type="button" className="btn btn-sm" onClick={() => void requestEspPort()} disabled={isBusy}>
+            <Usb size={13} /> {port ? "Change Port" : "Select Port"}
+          </button>
+          <button type="button" className="btn btn-sm" onClick={() => void runPeek()} disabled={isBusy}>
+            <Terminal size={13} /> 3s UART Peek
+          </button>
+        </div>
+      </div>
+
+      <label className="checkbox-line" style={{ fontSize: 12.5 }}>
+        <input
+          type="checkbox"
+          checked={eraseAll}
+          onChange={(e) => setEraseAll(e.target.checked)}
+          disabled={isBusy}
+        />
+        Full chip erase before flashing (wipes saved settings; recommended if switching from stock)
+      </label>
+
+      {peekText && (
+        <pre className="terminal-box" style={{ height: 100, margin: 0 }}>
+          {peekText}
+        </pre>
+      )}
+    </div>
+  );
 
   return (
-    <div className="workbench">
-      <div className="workbench-main">
-        <StepCard
-          step="01"
-          title="Choose Firmware &amp; Seed Config"
-          subtitle="1-click official release or local .bin, with optional USB-C Wi-Fi &amp; Stratum NVS seeding"
-          state={hasFirmware ? "done" : elfError ? "error" : "active"}
-          badge={<span className="badge accent">No Host PC Needed</span>}
+    <CommandDeck
+      title="Flash NerdQX"
+      subtitle="Install standalone Mujina firmware over USB-C — no host daemon PC required."
+      boardName="NerdQX"
+      status={hwStatus}
+      statusLabel={statusLabel}
+      artwork={<NerdQxSvg size={148} status={hwStatus} />}
+      specLine="ESP32-S3R8 • 16 MB Flash • 4× BM1370"
+      footerMeta={
+        usbId ? (
+          <span>
+            {usbId.product} ({usbId.vidHex}:{usbId.pidHex})
+            {asic ? ` • ${asic.chip}` : ""}
+          </span>
+        ) : (
+          <span>USB-C Web Serial</span>
+        )
+      }
+      toolsLabel="Backup & Advanced"
+      toolsContent={benchTools}
+      logs={logs}
+      onClearLogs={() => setLogs([])}
+      serialPort={port}
+      serialBusy={isBusy}
+      stopMonitorRef={stopMonitorRef}
+      onMonitorActiveChange={setMonitorActive}
+      onDetectedIp={setDetectedIp}
+    >
+      {/* 1. Clean Single Firmware Dropdown */}
+      <div className="field">
+        <label htmlFor="nerdqx-fw-select">Firmware</label>
+        <select
+          id="nerdqx-fw-select"
+          value={selection}
+          onChange={(e) => {
+            setSelection(e.target.value);
+            setUnavailableInfo(null);
+            setElfError(null);
+          }}
+          disabled={isBusy}
         >
-          <div className="segmented">
+          {officialEntries.map((entry) => (
+            <option key={entry.id} value={entry.id}>
+              {entry.label} ({entry.version}){entry.recommended ? " — Recommended" : ""}
+            </option>
+          ))}
+          <option value={CUSTOM_LOCAL_ID}>Custom local .bin file...</option>
+          <option value={MULTI_SEG_ID}>Advanced multi-segment (0x0 / 0x8000 / 0x10000)...</option>
+        </select>
+      </div>
+
+      {/* Progressive Disclosure: File upload ONLY appears when Custom Local or Multi-Segment is picked */}
+      {isCustomLocal && (
+        <FileDropzone
+          accept=".bin"
+          title="Drop merged .bin image here or click to browse"
+          subtitle="Flashes at offset 0x0 (16 MB ESP32-S3)"
+          fileInfo={mergedFile ? { name: mergedFile.name, sizeBytes: mergedFile.data.length } : null}
+          onFile={(f) => void handleBinFile(f, setMergedFile)}
+          onClear={() => setMergedFile(null)}
+          disabled={isBusy}
+          errorText={elfError}
+          copyCommand={elfCmd}
+        />
+      )}
+
+      {isMultiSeg && (
+        <div className="grid-3">
+          <div className="field">
+            <label>Bootloader (0x0)</label>
+            <input type="file" accept=".bin" onChange={(e) => void readMultiFile(e, setBootloaderFile)} />
+          </div>
+          <div className="field">
+            <label>Partitions (0x8000)</label>
+            <input type="file" accept=".bin" onChange={(e) => void readMultiFile(e, setPartTableFile)} />
+          </div>
+          <div className="field">
+            <label>App (0x10000)</label>
+            <input type="file" accept=".bin" onChange={(e) => void readMultiFile(e, setAppFile)} />
+          </div>
+        </div>
+      )}
+
+      {unavailableInfo && (
+        <div className="alert warn">
+          <div>{unavailableInfo.message}</div>
+          <div className="row-wrap" style={{ marginTop: 6 }}>
+            {unavailableInfo.fallbackUrl && (
+              <a
+                href={unavailableInfo.fallbackUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn btn-sm"
+              >
+                Download from Official Releases
+              </a>
+            )}
             <button
               type="button"
-              className={`segmented-btn ${mode === "official" ? "active" : ""}`}
+              className="btn btn-sm btn-accent"
               onClick={() => {
-                setMode("official");
+                setSelection(CUSTOM_LOCAL_ID);
                 setUnavailableInfo(null);
               }}
-              disabled={isBusy}
             >
-              1-Click Official Release
-            </button>
-            <button
-              type="button"
-              className={`segmented-btn ${mode === "merged" ? "active" : ""}`}
-              onClick={() => {
-                setMode("merged");
-                setUnavailableInfo(null);
-              }}
-              disabled={isBusy}
-            >
-              Custom Local .bin
-            </button>
-            <button
-              type="button"
-              className={`segmented-btn ${mode === "multi" ? "active" : ""}`}
-              onClick={() => {
-                setMode("multi");
-                setUnavailableInfo(null);
-              }}
-              disabled={isBusy}
-            >
-              Multi-Segment
+              Upload Local .bin
             </button>
           </div>
+        </div>
+      )}
 
-          {mode === "official" && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <div className="grid-2">
-                {officialEntries.map((entry) => {
-                  const selected = selectedEntry?.id === entry.id;
-                  const isCached = cachedOfficial?.entryId === entry.id;
-                  return (
-                    <button
-                      key={entry.id}
-                      type="button"
-                      className={`select-card ${selected ? "selected" : ""}`}
-                      onClick={() => {
-                        setSelectedEntryId(entry.id);
-                        setUnavailableInfo(null);
-                      }}
-                      disabled={isBusy}
-                    >
-                      <div className="row-wrap" style={{ justifyContent: "space-between", gap: 6 }}>
-                        <span style={{ fontWeight: 700, fontSize: 13.5 }}>{entry.label}</span>
-                        {entry.recommended && <span className="badge accent">Recommended</span>}
-                      </div>
-                      <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 4 }}>
-                        {entry.description}
-                      </div>
-                      <div className="row-wrap" style={{ marginTop: 8, gap: 6 }}>
-                        <span className="badge">{entry.version}</span>
-                        {entry.sizeBytes && (
-                          <span className="badge">
-                            {(entry.sizeBytes / (1024 * 1024)).toFixed(2)} MiB
-                          </span>
-                        )}
-                        {entry.sha256 && (
-                          <span className="badge success" title={`SHA-256: ${entry.sha256}`}>
-                            <ShieldCheck size={11} /> {entry.sha256.slice(0, 8)}…
-                          </span>
-                        )}
-                        {isCached && <span className="badge success">Verified in RAM</span>}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+      {importedNvs && (
+        <div className="alert info">
+          <div className="row-wrap" style={{ justifyContent: "space-between", gap: 8 }}>
+            <span>Found saved Wi-Fi / Pool config in flash backup.</span>
+            <button type="button" className="btn btn-sm btn-accent" onClick={applyImportedNvs}>
+              Restore Saved Config
+            </button>
+          </div>
+        </div>
+      )}
 
-              {selectedEntry && (
-                <div className="row-wrap">
-                  <button
-                    type="button"
-                    className="btn btn-sm"
-                    onClick={preloadOfficialBinary}
-                    disabled={isBusy}
-                  >
-                    <Download size={14} />
-                    {cachedOfficial?.entryId === selectedEntry.id
-                      ? "Re-verify Official Binary"
-                      : "Pre-fetch & Verify Binary"}
-                  </button>
-                </div>
-              )}
-
-              {unavailableInfo && (
-                <div className="alert warn">
-                  <div>{unavailableInfo.message}</div>
-                  <div className="row-wrap" style={{ marginTop: 8 }}>
-                    {unavailableInfo.fallbackUrl && (
-                      <a
-                        href={unavailableInfo.fallbackUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="btn btn-sm"
-                      >
-                        Download from Official Releases
-                      </a>
-                    )}
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-accent"
-                      onClick={() => {
-                        setMode("merged");
-                        setUnavailableInfo(null);
-                      }}
-                    >
-                      Switch to Custom Local .bin
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {mode === "merged" && (
-            <FileDropzone
-              accept=".bin"
-              title="Drop mujina-nerdqx-merged.bin or stock AxeOS .bin here"
-              subtitle="Flashes at offset 0x0 (16 MB ESP32-S3R8)"
-              fileInfo={
-                mergedFile ? { name: mergedFile.name, sizeBytes: mergedFile.data.length } : null
-              }
-              onFile={(f) => handleBinFile(f, setMergedFile)}
-              onClear={() => setMergedFile(null)}
+      {/* 2. Optional 1-Line Toggle for USB Wi-Fi & Stratum Pool Seeding */}
+      {!isStockChannel && (
+        <div>
+          <label className="clean-toggle-row">
+            <span className="row-wrap" style={{ gap: 8, fontSize: 13.5, fontWeight: 500 }}>
+              <Wifi size={15} color="var(--accent)" />
+              <span>Pre-configure Wi-Fi &amp; Stratum Pool over USB</span>
+            </span>
+            <input
+              type="checkbox"
+              checked={seedNvs}
+              onChange={(e) => setSeedNvs(e.target.checked)}
               disabled={isBusy}
-              errorText={elfError}
-              copyCommand={elfCmd}
+              style={{ width: 17, height: 17, accentColor: "var(--accent)" }}
             />
-          )}
+          </label>
 
-          {mode === "multi" && (
-            <div className="grid-3">
-              <div className="field">
-                <label>Bootloader (0x0)</label>
-                <input
-                  type="file"
-                  accept=".bin"
-                  onChange={(e) => readMultiFile(e, setBootloaderFile)}
-                />
-              </div>
-              <div className="field">
-                <label>Partition Table (0x8000)</label>
-                <input
-                  type="file"
-                  accept=".bin"
-                  onChange={(e) => readMultiFile(e, setPartTableFile)}
-                />
-              </div>
-              <div className="field">
-                <label>App Binary (0x10000)</label>
-                <input type="file" accept=".bin" onChange={(e) => readMultiFile(e, setAppFile)} />
-              </div>
-            </div>
-          )}
-
-          {!isStockChannel && (
-            <details
-              className="disclosure"
-              open={nvsOpen}
-              onToggle={(e) => setNvsOpen((e.currentTarget as HTMLDetailsElement).open)}
-            >
-              <summary>
-                <Wifi size={14} style={{ verticalAlign: "text-bottom", marginRight: 6 }} />
-                USB-C Wi-Fi &amp; Stratum Pool Provisioning (Skip SoftAP)
-              </summary>
-              <div style={{ marginTop: 12, display: "flex", flexDirection: "column", gap: 10 }}>
-                <label className="checkbox-line">
+          {seedNvs && (
+            <div className="clean-toggle-panel" style={{ marginTop: 8 }}>
+              <div className="grid-2">
+                <div className="field">
+                  <label>2.4 GHz Wi-Fi SSID</label>
                   <input
-                    type="checkbox"
-                    checked={seedNvsDuringFlash}
-                    onChange={(e) => setSeedNvsDuringFlash(e.target.checked)}
+                    type="text"
+                    value={wifiSsid}
+                    onChange={(e) => setWifiSsid(e.target.value)}
+                    placeholder="MyHomeWiFi"
+                    maxLength={32}
                     disabled={isBusy}
                   />
-                  Seed Wi-Fi &amp; Stratum Pool into NVS (0x9000) during firmware flash
-                </label>
-
-                <div className="grid-2">
-                  <div className="field">
-                    <label>2.4 GHz Wi-Fi SSID</label>
+                </div>
+                <div className="field">
+                  <label>Wi-Fi Password</label>
+                  <div className="row-wrap" style={{ flexWrap: "nowrap", gap: 6 }}>
                     <input
-                      type="text"
-                      value={wifiSsid}
-                      onChange={(e) => setWifiSsid(e.target.value)}
-                      placeholder="MyMiningWiFi"
-                      maxLength={32}
+                      type={showWifiPass ? "text" : "password"}
+                      value={wifiPass}
+                      onChange={(e) => setWifiPass(e.target.value)}
+                      placeholder="••••••••"
+                      maxLength={64}
                       disabled={isBusy}
+                      style={{ flex: 1, minWidth: 0 }}
                     />
-                  </div>
-                  <div className="field">
-                    <label>Wi-Fi Password</label>
-                    <div className="row-wrap" style={{ flexWrap: "nowrap", gap: 6 }}>
-                      <input
-                        type={showWifiPass ? "text" : "password"}
-                        value={wifiPass}
-                        onChange={(e) => setWifiPass(e.target.value)}
-                        placeholder="••••••••"
-                        maxLength={64}
-                        disabled={isBusy}
-                        style={{ flex: 1, minWidth: 0 }}
-                      />
-                      <button
-                        type="button"
-                        className="btn btn-sm"
-                        onClick={() => setShowWifiPass((v) => !v)}
-                        aria-label={showWifiPass ? "Hide Wi-Fi password" : "Show Wi-Fi password"}
-                      >
-                        {showWifiPass ? <EyeOff size={14} /> : <Eye size={14} />}
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => setShowWifiPass((v) => !v)}
+                      aria-label={showWifiPass ? "Hide Wi-Fi password" : "Show Wi-Fi password"}
+                    >
+                      {showWifiPass ? <EyeOff size={14} /> : <Eye size={14} />}
+                    </button>
                   </div>
                 </div>
+              </div>
 
-                <div className="grid-2">
-                  <div className="field">
-                    <label>Stratum Pool Host</label>
+              <div className="grid-2">
+                <div className="field">
+                  <label>Pool Host &amp; Port</label>
+                  <div className="row-wrap" style={{ flexWrap: "nowrap", gap: 6 }}>
                     <input
                       type="text"
                       value={poolHost}
                       onChange={(e) => setPoolHost(e.target.value)}
                       placeholder="parasite.wtf"
                       disabled={isBusy}
+                      style={{ flex: 1.6, minWidth: 0 }}
                     />
-                  </div>
-                  <div className="field">
-                    <label>Stratum Pool Port</label>
                     <input
                       type="number"
                       min={1}
@@ -746,21 +786,24 @@ export function NerdQxPanel() {
                       onChange={(e) => setPoolPort(e.target.value)}
                       placeholder="42069"
                       disabled={isBusy}
+                      style={{ flex: 0.8, minWidth: 74 }}
                     />
                   </div>
                 </div>
+                <div className="field">
+                  <label>BTC Address / Worker</label>
+                  <input
+                    type="text"
+                    value={poolUser}
+                    onChange={(e) => setPoolUser(e.target.value)}
+                    placeholder="bc1q...worker1"
+                    disabled={isBusy}
+                  />
+                </div>
+              </div>
 
-                <div className="grid-2">
-                  <div className="field">
-                    <label>Pool User (BTC Address.Worker)</label>
-                    <input
-                      type="text"
-                      value={poolUser}
-                      onChange={(e) => setPoolUser(e.target.value)}
-                      placeholder="bc1q...worker01"
-                      disabled={isBusy}
-                    />
-                  </div>
+              {showExtraNvs && (
+                <div className="grid-3">
                   <div className="field">
                     <label>Pool Password</label>
                     <input
@@ -771,9 +814,6 @@ export function NerdQxPanel() {
                       disabled={isBusy}
                     />
                   </div>
-                </div>
-
-                <div className="grid-2">
                   <div className="field">
                     <label>Tuner Profile</label>
                     <select
@@ -781,241 +821,118 @@ export function NerdQxPanel() {
                       onChange={(e) => setTunerProfile(e.target.value as MujinaTunerProfile)}
                       disabled={isBusy}
                     >
-                      <option value="efficient">efficient (Recommended)</option>
-                      <option value="quiet">quiet</option>
-                      <option value="balanced">balanced</option>
-                      <option value="max_hash">max_hash</option>
+                      <option value="efficient">Efficient</option>
+                      <option value="balanced">Balanced</option>
+                      <option value="quiet">Quiet</option>
+                      <option value="max_hash">Max Hash</option>
                     </select>
                   </div>
                   <div className="field">
-                    <label>LCD &amp; Dashboard Theme</label>
+                    <label>Theme</label>
                     <select
                       value={uiTheme}
                       onChange={(e) => setUiTheme(e.target.value as MujinaUiTheme)}
                       disabled={isBusy}
                     >
-                      <option value="cyberpunk">cyberpunk</option>
-                      <option value="minimal">minimal</option>
-                      <option value="parasite">parasite</option>
-                      <option value="dune">dune</option>
+                      <option value="cyberpunk">Cyberpunk</option>
+                      <option value="dune">Dune</option>
+                      <option value="minimal">Minimal</option>
+                      <option value="parasite">Parasite</option>
                     </select>
                   </div>
                 </div>
+              )}
 
-                <div className="row-wrap">
+              <div className="row-wrap" style={{ justifyContent: "space-between" }}>
+                <button
+                  type="button"
+                  className="text-link-btn"
+                  onClick={() => setShowExtraNvs((s) => !s)}
+                >
+                  {showExtraNvs ? "Hide profile & theme options" : "Profile, theme & pool password"}
+                </button>
+
+                {(wifiSsid.trim() || poolUser.trim()) && (
                   <button
                     type="button"
                     className="btn btn-sm"
-                    onClick={quickWriteNvsOnly}
-                    disabled={!canQuickWriteNvs}
-                    title="Writes only the 24 KiB NVS partition at 0x9000 without reflashing firmware"
+                    onClick={() => void quickWriteNvsOnly()}
+                    disabled={isBusy}
+                    title="Update only Wi-Fi & Pool settings at 0x9000 in ~2 seconds"
                   >
-                    <RefreshCw size={14} />
-                    Write Wi-Fi &amp; Pool Only (2s USB Quick-Config)
+                    <RefreshCw size={13} />
+                    Update Config Only (2s)
                   </button>
-                </div>
-              </div>
-            </details>
-          )}
-
-          <details className="disclosure">
-            <summary>Advanced Options (Full Flash Erase)</summary>
-            <div style={{ marginTop: 10 }}>
-              <label className="checkbox-line">
-                <input
-                  type="checkbox"
-                  checked={eraseAll}
-                  onChange={(e) => setEraseAll(e.target.checked)}
-                  disabled={isBusy}
-                />
-                Erase entire flash before writing (recommended when switching from stock)
-              </label>
-            </div>
-          </details>
-        </StepCard>
-
-        <StepCard
-          step="02"
-          title="Connect &amp; Backup Flash"
-          subtitle="Plug USB-C directly into your PC and select the ESP32-S3 port"
-          state={port ? "done" : hasFirmware ? "active" : "pending"}
-          badge={
-            usbId ? (
-              <span className="badge success">
-                {usbId.vidHex}:{usbId.pidHex}
-              </span>
-            ) : undefined
-          }
-        >
-          <div className="row-wrap">
-            <button type="button" className="btn btn-accent" onClick={connectPort} disabled={isBusy}>
-              <Usb size={16} />
-              {port ? "Change ESP32-S3 Port" : "Connect via USB-C"}
-            </button>
-            <button type="button" className="btn" onClick={runPeek} disabled={!port || isBusy}>
-              <Terminal size={15} />
-              Peek UART (3s)
-            </button>
-          </div>
-
-          <div className="backup-bar">
-            <span style={{ fontSize: 12, color: "var(--text-secondary)", fontWeight: 600 }}>
-              <HardDriveDownload size={14} style={{ verticalAlign: "text-bottom", marginRight: 5 }} />
-              Backup Current Flash:
-            </span>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => runBackup(BACKUP_PRESET_NVS_BOOT)}
-              disabled={!port || isBusy}
-            >
-              64 KiB Boot+NVS
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => runBackup(BACKUP_PRESET_APP_4MB)}
-              disabled={!port || isBusy}
-            >
-              4 MiB Flash
-            </button>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => runBackup(BACKUP_PRESET_FULL_16MB)}
-              disabled={!port || isBusy}
-            >
-              16 MiB Full
-            </button>
-          </div>
-
-          {importedNvs && (
-            <div className="alert info">
-              <div className="row-wrap" style={{ justifyContent: "space-between", gap: 8 }}>
-                <span>
-                  Found existing NVS config in backup ({summarizeNvsConfigRedacted(importedNvs)}).
-                </span>
-                <button type="button" className="btn btn-sm btn-accent" onClick={applyImportedNvs}>
-                  Import into NVS Form
-                </button>
-              </div>
-            </div>
-          )}
-
-          {usbId && (
-            <div className="alert info">
-              <div>
-                <strong>Detected:</strong> {usbId.product} ({usbId.vidHex}:{usbId.pidHex})
-                {asic && (
-                  <span>
-                    {" "}
-                    • <strong>Console:</strong> {asic.model} ({asic.chip})
-                  </span>
                 )}
               </div>
             </div>
           )}
+        </div>
+      )}
 
-          {peekText && (
-            <details className="disclosure" open>
-              <summary>UART Console Output</summary>
-              <pre className="terminal-box" style={{ height: 110, marginTop: 8 }}>
-                {peekText}
-              </pre>
-            </details>
-          )}
-        </StepCard>
-
-        <StepCard
-          step="03"
-          title="Flash &amp; Onboard"
-          subtitle="Write firmware to NerdQX and connect to the onboard dashboard"
-          state={flashDone ? "done" : canFlash ? "active" : "pending"}
+      {/* 3. Single Primary Hero CTA */}
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <button
+          type="button"
+          className="btn btn-accent btn-hero"
+          onClick={() => void handlePrimaryConnectAndFlash()}
+          disabled={!canStartPrimary}
         >
-          <button
-            type="button"
-            className="btn btn-accent"
-            onClick={startFlash}
-            disabled={!canFlash}
-          >
-            <Zap size={16} />
-            {isBusy
-              ? progressLabel || "Flashing..."
-              : mode === "official" && selectedEntry
-              ? `Flash ${selectedEntry.label}`
-              : "Flash mujina-esp32 to NerdQX"}
-          </button>
+          <Zap size={17} />
+          <span>{primaryLabel}</span>
+        </button>
 
-          {(isBusy || progress > 0) && (
-            <div className="progress-wrap">
-              <div className="row-wrap" style={{ justifyContent: "space-between" }}>
-                <span>{progressLabel || "Flashing..."}</span>
-                <span>{progress}%</span>
-              </div>
-              <div className="progress-track">
-                <div
-                  className={`progress-fill ${isBusy ? "active" : ""}`}
-                  style={{ width: `${progress}%` }}
-                />
-              </div>
-            </div>
-          )}
-
-          {diag && <DiagnosticCard diagnostic={diag} onDismiss={() => setDiag(null)} />}
-
-          {flashDone && (
-            <HandoffCard
-              mode="network"
-              ip={detectedIp ?? undefined}
-              softApUrl={!detectedIp && !wifiSsid.trim() ? "192.168.71.1" : undefined}
-              title={
-                detectedIp
-                  ? `NerdQX Online • ${detectedIp}`
-                  : wifiSsid.trim()
-                  ? `NerdQX Flashed & Wi-Fi Seeded ("${wifiSsid.trim()}")`
-                  : "NerdQX Flashed — Join Mujina-NerdQX SoftAP"
-              }
-              subtitle={
-                detectedIp
-                  ? "Scan QR or open the onboard Mujina dashboard."
-                  : wifiSsid.trim()
-                  ? "Open Live UART (115200) on the right to watch DHCP lease assignment, or check your router."
-                  : "Join Wi-Fi 'Mujina-NerdQX' or scan QR once connected to open http://192.168.71.1"
-              }
-            />
-          )}
-        </StepCard>
+        {port && !isBusy && (
+          <div style={{ textAlign: "center" }}>
+            <button
+              type="button"
+              className="text-link-btn"
+              onClick={() => void requestEspPort()}
+            >
+              Connected to {usbId?.vidHex}:{usbId?.pidHex} — switch USB port
+            </button>
+          </div>
+        )}
       </div>
 
-      <ConsolePanel
-        boardName="NerdQX (Standalone)"
-        status={hwStatus}
-        statusLabel={
-          flashDone
-            ? "FLASHED"
-            : isBusy
-            ? "FLASHING"
-            : monitorActive
-            ? "UART LIVE"
-            : port
-            ? "CONNECTED"
-            : "STANDBY"
-        }
-        artwork={<NerdQxSvg size={156} status={hwStatus} />}
-        specs={[
-          { label: "MCU", value: "ESP32-S3R8" },
-          { label: "Flash", value: "16 MB" },
-          { label: "ASIC", value: "4x BM1370" },
-          { label: "Transport", value: "Web Serial" },
-        ]}
-        logs={logs}
-        onClearLogs={() => setLogs([])}
-        serialPort={port}
-        serialBusy={isBusy}
-        stopMonitorRef={stopMonitorRef}
-        onMonitorActiveChange={setMonitorActive}
-        onDetectedIp={setDetectedIp}
-      />
-    </div>
+      {(isBusy || (progress > 0 && progress < 100)) && (
+        <div className="progress-wrap">
+          <div className="row-wrap" style={{ justifyContent: "space-between" }}>
+            <span>{progressLabel || "Working..."}</span>
+            <span>{progress}%</span>
+          </div>
+          <div className="progress-track">
+            <div
+              className={`progress-fill ${isBusy ? "active" : ""}`}
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+        </div>
+      )}
+
+      {diag && <DiagnosticCard diagnostic={diag} onDismiss={() => setDiag(null)} />}
+
+      {flashDone && (
+        <HandoffCard
+          mode="network"
+          ip={detectedIp ?? undefined}
+          softApUrl={!detectedIp && !wifiSsid.trim() ? "192.168.71.1" : undefined}
+          title={
+            detectedIp
+              ? `NerdQX Online • ${detectedIp}`
+              : seedNvs && wifiSsid.trim()
+              ? `NerdQX Flashed & Wi-Fi Configured ("${wifiSsid.trim()}")`
+              : "NerdQX Flashed — Join Mujina-NerdQX Wi-Fi"
+          }
+          subtitle={
+            detectedIp
+              ? "Scan QR or open the onboard Mujina dashboard."
+              : seedNvs && wifiSsid.trim()
+              ? "Open Console & Live UART below to watch DHCP IP assignment, or check your router."
+              : "Connect to Wi-Fi 'Mujina-NerdQX' or scan QR on the miner LCD to open http://192.168.71.1."
+          }
+        />
+      )}
+    </CommandDeck>
   );
 }

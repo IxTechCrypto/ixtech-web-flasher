@@ -242,11 +242,11 @@ body {
 .hw-tab {
   position: relative;
   cursor: pointer;
-  min-height: 84px;
+  min-height: 64px;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
+  gap: 11px;
+  padding: 10px 14px;
   border-radius: var(--radius-md);
   background: var(--surface);
   border: 1px solid var(--border);
@@ -1070,8 +1070,8 @@ details.disclosure summary {
 }
 
 .app-container {
-  max-width: 1240px;
-  padding: 24px 36px 56px;
+  max-width: 960px;
+  padding: 24px 28px 56px;
 }
 
 .step-card,
@@ -1288,4 +1288,298 @@ details.disclosure summary {
   border: 1px solid var(--border);
   background: rgba(6, 8, 13, 0.45);
   min-width: 0;
+}
+
+/* --- Unified Single-Card Command Deck (Progressive Disclosure UX) --- */
+.command-deck {
+  --cl: 20px;
+  --cs: 10px;
+  position: relative;
+  overflow: hidden;
+  background: rgba(9, 13, 24, 0.72);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  clip-path: polygon(
+    var(--cl) 0,
+    calc(100% - var(--cs)) 0,
+    100% var(--cs),
+    100% calc(100% - var(--cl)),
+    calc(100% - var(--cl)) 100%,
+    var(--cs) 100%,
+    0 calc(100% - var(--cs)),
+    0 var(--cl)
+  );
+  box-shadow:
+    0 26px 56px -20px rgba(0, 0, 0, 0.9),
+    0 0 32px -16px var(--accent-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  animation: panelReveal 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.command-deck::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(
+    280px circle at var(--card-x, 50%) var(--card-y, 50%),
+    var(--sheen, rgba(192, 132, 252, 0.09)),
+    transparent 72%
+  );
+  transition: opacity 200ms ease;
+}
+
+.command-deck:hover::after {
+  opacity: 1;
+}
+
+.deck-grid {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+}
+
+@media (max-width: 780px) {
+  .deck-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.deck-visual {
+  padding: 24px 22px;
+  background: linear-gradient(180deg, rgba(5, 7, 12, 0.55), rgba(5, 7, 12, 0.25));
+  border-right: 1px solid rgba(148, 163, 184, 0.12);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+@media (max-width: 780px) {
+  .deck-visual {
+    border-right: none;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+    padding: 18px 20px;
+  }
+}
+
+.deck-visual-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.deck-board-tag {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.deck-stage {
+  border: none;
+  background: radial-gradient(circle at 50% 48%, var(--accent-soft), transparent 72%);
+  padding: 14px 8px;
+  min-height: 184px;
+  justify-content: center;
+}
+
+.deck-spec-line {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  text-align: center;
+  letter-spacing: 0.3px;
+}
+
+.deck-flow {
+  padding: 26px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+@media (max-width: 600px) {
+  .deck-flow {
+    padding: 20px 18px;
+  }
+}
+
+.deck-flow-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.deck-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+}
+
+.deck-subtitle {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+
+.deck-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.btn-hero {
+  width: 100%;
+  min-height: 50px;
+  font-size: 14.5px;
+  letter-spacing: 0.3px;
+}
+
+.clean-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: rgba(6, 8, 13, 0.45);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+
+.clean-toggle-row:hover {
+  border-color: rgba(148, 163, 184, 0.28);
+}
+
+.clean-toggle-panel {
+  padding: 14px;
+  border-radius: var(--radius-md);
+  background: rgba(5, 7, 12, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.inline-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: rgba(6, 8, 13, 0.42);
+  border: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.inline-step-num {
+  color: var(--accent);
+  font-weight: 700;
+  margin-right: 4px;
+}
+
+.text-link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.text-link-btn:hover {
+  color: var(--accent);
+}
+
+.deck-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 20px;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+  background: rgba(4, 6, 11, 0.52);
+}
+
+.deck-footer-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.deck-drawer-btn {
+  cursor: pointer;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  transition: color 150ms ease, background 150ms ease, border-color 150ms ease;
+}
+
+.deck-drawer-btn:hover {
+  color: var(--text);
+  background: rgba(148, 163, 184, 0.08);
+}
+
+.deck-drawer-btn.active {
+  color: var(--accent);
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+
+.drawer-count {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.16);
+  color: var(--text);
+}
+
+.chevron-rot {
+  transition: transform 160ms ease;
+}
+
+.chevron-rot.open {
+  transform: rotate(180deg);
+}
+
+.deck-footer-meta {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.deck-drawer-panel {
+  padding: 16px 22px 20px;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+  background: rgba(4, 6, 11, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }

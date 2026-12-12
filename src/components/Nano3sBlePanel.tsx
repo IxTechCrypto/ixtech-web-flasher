@@ -9,11 +9,10 @@ import {
   translateHardwareError,
   type TranslatedDiagnostic,
 } from "../lib/diagnostics/errorTranslator";
-import { ConsolePanel } from "./ConsolePanel";
+import { CommandDeck } from "./CommandDeck";
 import { DiagnosticCard } from "./DiagnosticCard";
-import { HandoffCard } from "./HandoffCard";
 import { Nano3sBleSvg, type HardwareStatus } from "./HardwareArt";
-import { StepCard } from "./StepCard";
+import { HandoffCard } from "./HandoffCard";
 
 export function Nano3sBlePanel() {
   const clientRef = useRef<AvalonBleClient>(new AvalonBleClient());
@@ -23,9 +22,9 @@ export function Nano3sBlePanel() {
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [auth, setAuth] = useState(7);
+  const [showAuthSelect, setShowAuthSelect] = useState(false);
 
-  const [statusTitle, setStatusTitle] = useState("STANDBY");
-  const [statusDetail, setStatusDetail] = useState("Awaiting Bluetooth connection.");
+  const [statusDetail, setStatusDetail] = useState<string | null>(null);
   const [networks, setNetworks] = useState<WifiNetwork[]>([]);
   const [scanMsg, setScanMsg] = useState<string | null>(null);
   const [assignedIp, setAssignedIp] = useState<string | null>(null);
@@ -45,25 +44,21 @@ export function Nano3sBlePanel() {
     setIsBusy(true);
     setDiag(null);
     setAssignedIp(null);
-    setStatusTitle("SCANNING AIRWAVES");
-    setStatusDetail("Select your Avalon Nano (nan3s_XXXX) in Chrome's picker...");
+    setStatusDetail("Select your Avalon Nano (nan3s_XXXX) in the Bluetooth picker...");
     try {
       const name = await clientRef.current.connect(acceptAll, appendLog, () => {
         setConnectedName(null);
-        setStatusTitle("DISCONNECTED");
-        setStatusDetail("Device disconnected from Bluetooth.");
+        setStatusDetail("Disconnected from Bluetooth.");
         appendLog("BLE connection terminated", "warn");
       });
       setConnectedName(name);
-      setStatusTitle("LINK ESTABLISHED");
-      setStatusDetail(`Linked to ${name}. Enter your 2.4 GHz Wi-Fi details below.`);
+      setStatusDetail(null);
       const initial = await clientRef.current.readStatus();
       if (initial?.ip && initial.ip !== "0.0.0.0") {
         setAssignedIp(initial.ip);
       }
     } catch (err) {
-      setStatusTitle("CONNECTION FAILED");
-      setStatusDetail((err as Error).message);
+      setStatusDetail(null);
       setDiag(translateHardwareError(err, "nano3s-ble"));
       appendLog((err as Error).message, "error");
     } finally {
@@ -74,8 +69,9 @@ export function Nano3sBlePanel() {
   const disconnect = () => {
     clientRef.current.disconnect();
     setConnectedName(null);
-    setStatusTitle("DISCONNECTED");
-    setStatusDetail("Disconnected by user.");
+    setNetworks([]);
+    setScanMsg(null);
+    setStatusDetail(null);
   };
 
   const scanChannels = async () => {
@@ -88,11 +84,11 @@ export function Nano3sBlePanel() {
       setNetworks(found);
       setScanMsg(
         found.length > 0
-          ? `Found ${found.length} Wi-Fi network(s). Click one to fill SSID.`
-          : "No networks returned. Enter SSID manually."
+          ? `Select a network below (${found.length} found):`
+          : "No networks returned — type your SSID below."
       );
     } catch (err) {
-      setScanMsg(`Scan error: ${(err as Error).message}`);
+      setScanMsg(null);
       setDiag(translateHardwareError(err, "nano3s-ble"));
       appendLog((err as Error).message, "error");
     } finally {
@@ -106,13 +102,12 @@ export function Nano3sBlePanel() {
     setIsBusy(true);
     setDiag(null);
     setAssignedIp(null);
-    setStatusTitle("APPLYING CONFIGURATION");
-    setStatusDetail(`Pushing credentials for "${cleanSsid}" to miner...`);
+    setStatusDetail(`Sending credentials for "${cleanSsid}"...`);
 
     try {
       const cmd = buildSetSsidCommand(cleanSsid, password, auth);
       await clientRef.current.writeCommand(cmd, appendLog);
-      appendLog(`Credentials sent for "${cleanSsid}". Polling connection status...`, "success");
+      appendLog(`Credentials sent for "${cleanSsid}". Polling DHCP lease...`, "success");
 
       for (let attempt = 1; attempt <= 35; attempt++) {
         if (!clientRef.current.isConnected) break;
@@ -120,26 +115,22 @@ export function Nano3sBlePanel() {
         if (st) {
           if (st.conn_state === 2 && st.ip && st.ip !== "0.0.0.0") {
             setAssignedIp(st.ip);
-            setStatusTitle("CONNECTED SUCCESSFULLY");
-            setStatusDetail(`Miner joined "${cleanSsid}" with IP ${st.ip}`);
+            setStatusDetail(null);
             appendLog(`Wi-Fi connected! Assigned IP: ${st.ip}`, "success");
             return;
           }
           if (st.conn_state === 3) {
-            setStatusTitle("CONNECTION FAILED");
-            setStatusDetail("Device reported conn_state=3. Verify your Wi-Fi password.");
+            setStatusDetail("Connection rejected by router — double-check your Wi-Fi password.");
             appendLog("Miner reported conn_state=3 (Failed)", "error");
             return;
           }
-          setStatusDetail(`Associating with "${cleanSsid}" (${(attempt * 1.5).toFixed(1)}s)...`);
+          setStatusDetail(`Joining "${cleanSsid}" (${(attempt * 1.5).toFixed(0)}s)...`);
         }
         await new Promise((r) => setTimeout(r, 1500));
       }
-      setStatusTitle("POLL TIMEOUT");
-      setStatusDetail("No IP confirmed within 50s. Check miner LCD or router DHCP list.");
+      setStatusDetail("Timed out waiting for IP. Check the miner screen or your router DHCP list.");
     } catch (err) {
-      setStatusTitle("ERROR");
-      setStatusDetail((err as Error).message);
+      setStatusDetail(null);
       setDiag(translateHardwareError(err, "nano3s-ble"));
       appendLog((err as Error).message, "error");
     } finally {
@@ -149,204 +140,228 @@ export function Nano3sBlePanel() {
 
   const hwStatus: HardwareStatus = assignedIp
     ? "complete"
+    : diag?.severity === "error"
+    ? "error"
     : isBusy
     ? "scanning"
     : "idle";
 
+  const statusLabel = assignedIp
+    ? "ONLINE"
+    : isBusy
+    ? "PAIRING"
+    : connectedName
+    ? "LINKED"
+    : "READY";
+
+  const bleTools = (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <label className="checkbox-line" style={{ fontSize: 12.5 }}>
+        <input
+          type="checkbox"
+          checked={acceptAll}
+          onChange={(e) => setAcceptAll(e.target.checked)}
+          disabled={isBusy}
+        />
+        Show all nearby Bluetooth devices in picker (use if nan3s_XXXX is hidden)
+      </label>
+      <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+        If pairing fails after reflashing, clear cached Bluetooth permissions at{" "}
+        <span className="code-inline">chrome://settings/content/bluetoothDevices</span>.
+      </div>
+    </div>
+  );
+
   return (
-    <div className="workbench">
-      <div className="workbench-main">
-        <StepCard
-          step="01"
-          title="Pair Miner via Bluetooth"
-          subtitle="Power-cycle for 5s (stock firmware shuts off BLE after 90s), then highlight nan3s_XXXX"
-          state={connectedName ? "done" : "active"}
-          badge={
-            connectedName ? (
-              <span className="badge success">{connectedName}</span>
-            ) : undefined
-          }
-        >
-          <div className="row-wrap">
-            {!connectedName ? (
+    <CommandDeck
+      title="Nano 3S Bluetooth Wi-Fi"
+      subtitle="Connect a Stock Canaan or Mujina Avalon Nano 3S to your 2.4 GHz Wi-Fi without an app."
+      boardName="Nano 3S BLE"
+      status={hwStatus}
+      statusLabel={statusLabel}
+      artwork={<Nano3sBleSvg size={148} status={hwStatus} />}
+      specLine="GATT 0xFFFF • 2.4 GHz Wi-Fi • Stock & Mujina"
+      footerMeta={
+        connectedName ? <span>Paired: {connectedName}</span> : <span>Web Bluetooth</span>
+      }
+      toolsLabel="Bluetooth Troubleshooting"
+      toolsContent={bleTools}
+      logs={logs}
+      onClearLogs={() => setLogs([])}
+    >
+      {/* Progressive Disclosure: Show ONLY Pairing CTA until paired! */}
+      {!connectedName ? (
+        <>
+          <div className="inline-steps">
+            <span>
+              <span className="inline-step-num">1</span>Power-cycle miner (stock BLE turns off after
+              90s)
+            </span>
+            <span style={{ opacity: 0.4 }}>→</span>
+            <span>
+              <span className="inline-step-num">2</span>Select <strong>nan3s_XXXX</strong> in picker
+            </span>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-accent btn-hero"
+            onClick={() => void connect()}
+            disabled={isBusy}
+          >
+            <Bluetooth size={17} />
+            <span>{isBusy ? "Scanning for Avalon Nano..." : "Pair Avalon Nano via Bluetooth"}</span>
+          </button>
+        </>
+      ) : (
+        <>
+          {/* Paired Header Strip */}
+          <div
+            className="clean-toggle-row"
+            style={{ cursor: "default", borderColor: "rgba(16, 185, 129, 0.35)" }}
+          >
+            <span className="row-wrap" style={{ gap: 8, fontSize: 13 }}>
+              <span className="status-dot" />
+              <span>
+                Linked to <strong>{connectedName}</strong>
+              </span>
+            </span>
+            <div className="row-wrap" style={{ gap: 10 }}>
               <button
                 type="button"
-                className="btn btn-accent"
-                onClick={connect}
+                className="btn btn-sm"
+                onClick={() => void scanChannels()}
                 disabled={isBusy}
               >
-                <Bluetooth size={16} />
-                Scan &amp; Connect Avalon Nano
+                <Wifi size={13} />
+                Scan Wi-Fi
               </button>
-            ) : (
-              <button type="button" className="btn" onClick={disconnect} disabled={isBusy}>
-                Disconnect Peripheral
+              <button
+                type="button"
+                className="text-link-btn"
+                onClick={disconnect}
+                disabled={isBusy}
+              >
+                Disconnect
               </button>
-            )}
-          </div>
-
-          <details className="disclosure">
-            <summary>Troubleshooting &amp; All Bluetooth Devices</summary>
-            <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 8 }}>
-              <label className="checkbox-line">
-                <input
-                  type="checkbox"
-                  checked={acceptAll}
-                  onChange={(e) => setAcceptAll(e.target.checked)}
-                  disabled={isBusy}
-                />
-                Show all Bluetooth devices in OS picker (wildcard match)
-              </label>
-              <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-                If pairing fails after reflashing, clear cached devices at{" "}
-                <span className="code-inline">chrome://settings/content/bluetoothDevices</span>.
-              </div>
             </div>
-          </details>
-        </StepCard>
-
-        <StepCard
-          step="02"
-          title="Select 2.4 GHz Wi-Fi"
-          subtitle="Scan nearby networks or enter your SSID and password manually"
-          state={ssid.trim() ? "done" : connectedName ? "active" : "pending"}
-        >
-          <div className="row-wrap">
-            <button
-              type="button"
-              className="btn"
-              onClick={scanChannels}
-              disabled={!connectedName || isBusy}
-            >
-              <Wifi size={15} />
-              Scan Nearby Networks
-            </button>
-            {scanMsg && (
-              <span style={{ fontSize: 12, color: "var(--text-secondary)" }}>{scanMsg}</span>
-            )}
           </div>
+
+          {scanMsg && (
+            <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>{scanMsg}</div>
+          )}
 
           {networks.length > 0 && (
-            <div className="grid-3">
+            <div className="row-wrap" style={{ gap: 6 }}>
               {networks.map((net) => (
                 <button
                   key={net.ssid}
                   type="button"
-                  className={`select-card ${ssid === net.ssid ? "selected" : ""}`}
+                  className={`btn btn-sm ${ssid === net.ssid ? "btn-accent" : ""}`}
                   onClick={() => {
                     setSsid(net.ssid);
                     setAuth(net.auth === 1 ? 1 : 7);
                   }}
                 >
-                  <div style={{ fontWeight: 700, fontSize: 13 }}>{net.ssid}</div>
-                  <div style={{ fontSize: 11, color: "var(--text-secondary)" }}>
-                    {net.auth === 1 ? "Open" : "WPA2"} • {net.rssi} dBm
-                  </div>
+                  {net.ssid} ({net.rssi} dBm)
                 </button>
               ))}
             </div>
           )}
 
+          {/* Clean 2-Field Wi-Fi Form */}
           <div className="grid-2">
             <div className="field">
-              <label>Network SSID (2.4 GHz)</label>
+              <label htmlFor="ble-ssid">2.4 GHz Wi-Fi Name (SSID)</label>
               <input
+                id="ble-ssid"
                 type="text"
                 value={ssid}
                 onChange={(e) => setSsid(e.target.value)}
-                placeholder="e.g. MyHomeNetwork"
-                disabled={!connectedName || isBusy}
+                placeholder="MyHomeNetwork"
+                disabled={isBusy}
               />
             </div>
 
             <div className="field">
-              <label>WPA2 Password</label>
-              <div className="row-wrap">
+              <label htmlFor="ble-pw">Wi-Fi Password</label>
+              <div className="row-wrap" style={{ flexWrap: "nowrap", gap: 6 }}>
                 <input
-                  style={{ flex: 1 }}
+                  id="ble-pw"
+                  style={{ flex: 1, minWidth: 0 }}
                   type={showPw ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter Wi-Fi password"
-                  disabled={!connectedName || isBusy}
+                  placeholder={auth === 1 ? "No password (Open)" : "Enter password"}
+                  disabled={isBusy || auth === 1}
                 />
                 <button
                   type="button"
-                  className="btn"
+                  className="btn btn-sm"
                   onClick={() => setShowPw((s) => !s)}
-                  disabled={!connectedName}
                   aria-label={showPw ? "Hide password" : "Show password"}
                 >
-                  {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                  {showPw ? <EyeOff size={15} /> : <Eye size={15} />}
                 </button>
               </div>
             </div>
           </div>
 
-          <div className="field" style={{ maxWidth: 260 }}>
-            <label>Authentication Suite</label>
-            <select
-              value={auth}
-              onChange={(e) => setAuth(Number(e.target.value))}
-              disabled={!connectedName || isBusy}
-            >
-              <option value={7}>WPA2-PSK (Recommended)</option>
-              <option value={5}>WPA-PSK (Legacy)</option>
-              <option value={1}>Open (No Security)</option>
-            </select>
-          </div>
-        </StepCard>
+          {showAuthSelect ? (
+            <div className="field" style={{ maxWidth: 260 }}>
+              <label htmlFor="ble-auth">Security Type</label>
+              <select
+                id="ble-auth"
+                value={auth}
+                onChange={(e) => setAuth(Number(e.target.value))}
+                disabled={isBusy}
+              >
+                <option value={7}>WPA2-PSK (Standard)</option>
+                <option value={5}>WPA-PSK (Legacy)</option>
+                <option value={1}>Open Network (No Password)</option>
+              </select>
+            </div>
+          ) : (
+            <div>
+              <button
+                type="button"
+                className="text-link-btn"
+                onClick={() => setShowAuthSelect(true)}
+              >
+                Security: {auth === 1 ? "Open Network" : auth === 5 ? "WPA-PSK" : "WPA2-PSK"} (change)
+              </button>
+            </div>
+          )}
 
-        <StepCard
-          step="03"
-          title="Connect &amp; Open Dashboard"
-          subtitle="Transmit credentials over GATT and wait for DHCP lease"
-          state={assignedIp ? "done" : connectedName && ssid.trim() ? "active" : "pending"}
-        >
           <button
             type="button"
-            className="btn btn-accent"
-            onClick={applyWifi}
-            disabled={!connectedName || !ssid.trim() || isBusy}
+            className="btn btn-accent btn-hero"
+            onClick={() => void applyWifi()}
+            disabled={!ssid.trim() || isBusy}
           >
-            <Wifi size={16} />
-            {isBusy ? "Sending & Waiting for IP..." : "Send Wi-Fi to Miner"}
+            <Wifi size={17} />
+            <span>{isBusy ? statusDetail || "Connecting Miner..." : "Connect Miner to Wi-Fi"}</span>
           </button>
+        </>
+      )}
 
-          <div className="alert info">
-            <div>
-              <strong>{statusTitle}:</strong> {statusDetail}
-            </div>
-          </div>
+      {statusDetail && !isBusy && (
+        <div className="alert warn" style={{ fontSize: 12.5 }}>
+          {statusDetail}
+        </div>
+      )}
 
-          {diag && <DiagnosticCard diagnostic={diag} onDismiss={() => setDiag(null)} />}
+      {diag && <DiagnosticCard diagnostic={diag} onDismiss={() => setDiag(null)} />}
 
-          {assignedIp && (
-            <HandoffCard
-              mode="network"
-              ip={assignedIp}
-              title={`Avalon Nano 3S Online • ${assignedIp}`}
-              secondaryUrl={`http://${assignedIp}:8088`}
-              secondaryLabel="Open Stock (:8088)"
-            />
-          )}
-        </StepCard>
-      </div>
-
-      <ConsolePanel
-        boardName="Nano 3S Wi-Fi (BLE)"
-        status={hwStatus}
-        statusLabel={assignedIp ? "ONLINE" : connectedName ? "LINKED" : "STANDBY"}
-        artwork={<Nano3sBleSvg size={156} status={hwStatus} />}
-        specs={[
-          { label: "Service", value: "GATT 0xFFFF" },
-          { label: "Firmware", value: "Stock & Mujina" },
-          { label: "Band", value: "2.4 GHz Wi-Fi" },
-          { label: "Transport", value: "Web Bluetooth" },
-        ]}
-        logs={logs}
-        onClearLogs={() => setLogs([])}
-      />
-    </div>
+      {assignedIp && (
+        <HandoffCard
+          mode="network"
+          ip={assignedIp}
+          title={`Avalon Nano 3S Online • ${assignedIp}`}
+          secondaryUrl={`http://${assignedIp}:8088`}
+          secondaryLabel="Open Stock (:8088)"
+        />
+      )}
+    </CommandDeck>
   );
 }

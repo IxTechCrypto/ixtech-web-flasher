@@ -1,14 +1,11 @@
 import {
   AlertTriangle,
-  Bluetooth,
   Check,
   CheckCircle2,
   ChevronDown,
   Copy,
-  Cpu,
   Download,
   Info,
-  Usb,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BitaxePanel } from "./components/BitaxePanel";
@@ -74,7 +71,7 @@ export default function App() {
 
   const handleShellPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const target = (e.target as HTMLElement | null)?.closest<HTMLElement>(
-      ".step-card, .rail-card, .hw-tab"
+      ".command-deck, .step-card, .rail-card, .hw-tab"
     );
     if (!target) return;
     const rect = target.getBoundingClientRect();
@@ -240,18 +237,15 @@ export default function App() {
               <ChamferBorder
                 large={12}
                 small={6}
-                stroke={tab === "nerdqx" ? "var(--accent)" : "rgba(148, 163, 184, 0.34)"}
-                strokeWidth={tab === "nerdqx" ? 1.75 : 1.25}
+                stroke={tab === "nerdqx" ? "var(--accent)" : "rgba(148, 163, 184, 0.26)"}
+                strokeWidth={tab === "nerdqx" ? 1.75 : 1.15}
               />
               <div className="hw-tab-thumb">
-                <NerdQxSvg size={36} />
+                <NerdQxSvg size={32} />
               </div>
               <div className="hw-tab-body">
                 <div className="hw-tab-title">NerdQX</div>
-                <div className="hw-tab-sub">mujina-esp32 firmware</div>
-                <div className="hw-tab-pill">
-                  <Usb size={11} /> USB-C Serial
-                </div>
+                <div className="hw-tab-sub">Standalone • USB-C</div>
               </div>
             </button>
 
@@ -264,18 +258,15 @@ export default function App() {
               <ChamferBorder
                 large={12}
                 small={6}
-                stroke={tab === "bitaxe" ? "var(--accent)" : "rgba(148, 163, 184, 0.34)"}
-                strokeWidth={tab === "bitaxe" ? 1.75 : 1.25}
+                stroke={tab === "bitaxe" ? "var(--accent)" : "rgba(148, 163, 184, 0.26)"}
+                strokeWidth={tab === "bitaxe" ? 1.75 : 1.15}
               />
               <div className="hw-tab-thumb">
-                <BitaxeSvg size={36} />
+                <BitaxeSvg size={32} />
               </div>
               <div className="hw-tab-body">
                 <div className="hw-tab-title">Bitaxe / NerdQAxe++</div>
-                <div className="hw-tab-sub">Pass-through firmware</div>
-                <div className="hw-tab-pill">
-                  <Cpu size={11} /> USB-C Serial
-                </div>
+                <div className="hw-tab-sub">Pass-Through • USB-C</div>
               </div>
             </button>
 
@@ -288,18 +279,15 @@ export default function App() {
               <ChamferBorder
                 large={12}
                 small={6}
-                stroke={tab === "nano3s-flash" ? "var(--accent)" : "rgba(148, 163, 184, 0.34)"}
-                strokeWidth={tab === "nano3s-flash" ? 1.75 : 1.25}
+                stroke={tab === "nano3s-flash" ? "var(--accent)" : "rgba(148, 163, 184, 0.26)"}
+                strokeWidth={tab === "nano3s-flash" ? 1.75 : 1.15}
               />
               <div className="hw-tab-thumb">
-                <Nano3sSvg size={36} />
+                <Nano3sSvg size={32} />
               </div>
               <div className="hw-tab-body">
                 <div className="hw-tab-title">Nano 3S Flash</div>
-                <div className="hw-tab-sub">Mujina &amp; Stock .kdimg</div>
-                <div className="hw-tab-pill">
-                  <Usb size={11} /> WebUSB Burn
-                </div>
+                <div className="hw-tab-sub">Firmware • WebUSB</div>
               </div>
             </button>
 
@@ -312,18 +300,15 @@ export default function App() {
               <ChamferBorder
                 large={12}
                 small={6}
-                stroke={tab === "nano3s-ble" ? "var(--accent)" : "rgba(148, 163, 184, 0.34)"}
-                strokeWidth={tab === "nano3s-ble" ? 1.75 : 1.25}
+                stroke={tab === "nano3s-ble" ? "var(--accent)" : "rgba(148, 163, 184, 0.26)"}
+                strokeWidth={tab === "nano3s-ble" ? 1.75 : 1.15}
               />
               <div className="hw-tab-thumb">
-                <Nano3sBleSvg size={36} />
+                <Nano3sBleSvg size={32} />
               </div>
               <div className="hw-tab-body">
                 <div className="hw-tab-title">Nano 3S Wi-Fi</div>
-                <div className="hw-tab-sub">Stock &amp; Mujina setup</div>
-                <div className="hw-tab-pill">
-                  <Bluetooth size={11} /> Web Bluetooth
-                </div>
+                <div className="hw-tab-sub">Setup • Bluetooth</div>
               </div>
             </button>
           </nav>
