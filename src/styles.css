@@ -1186,3 +1186,106 @@ details.disclosure summary {
     padding: 18px 14px 44px;
   }
 }
+
+
+/* Wave 2: Topbar Actions, Live Serial Monitor, Cloud Firmware & Backup Utility Styles */
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.install-pill-btn {
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.install-pill-btn:hover {
+  background: var(--accent-soft);
+}
+
+.serial-mode-tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.serial-mode-btn {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: rgba(6, 8, 13, 0.55);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  transition: border-color 160ms ease, color 160ms ease, background 160ms ease;
+}
+
+.serial-mode-btn.active {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.serial-controls-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.serial-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.serial-input-row .input {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  background: rgba(6, 8, 13, 0.78);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 7px 10px;
+}
+
+.serial-input-row .input:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.cloud-fw-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: rgba(6, 8, 13, 0.55);
+  min-width: 0;
+}
+
+.backup-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: rgba(6, 8, 13, 0.45);
+  min-width: 0;
+}

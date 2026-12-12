@@ -16,6 +16,11 @@ export const KNOWN_IMAGES: KnownImageEntry[] = [
     role: "stock",
   },
   {
+    sha256: "72af3d32a517191dd2fdaf35e508793090caff073a8206c7af3ec0251568a3f3",
+    label: "nano-mujina v5.3.0",
+    role: "mujina",
+  },
+  {
     sha256: "5a19dc47480e5f633fef0ef046caf616bf16818078477f0610d6990833967b64",
     label: "nano-mujina v5.2.0",
     role: "mujina",
@@ -77,12 +82,12 @@ export interface LatestNano3sRelease {
 }
 
 export const FALLBACK_NANO3S_RELEASE: LatestNano3sRelease = {
-  tag: "v5.2.0",
-  releaseName: "nano-mujina v5.2.0",
+  tag: "v5.3.0",
+  releaseName: "Mujina v5.3.0",
   kdimgUrl:
-    "https://github.com/IxTechCrypto/mujina/releases/download/v5.2.0/nano-mujina-v5.2.0-release.kdimg",
-  kdimgName: "nano-mujina-v5.2.0-release.kdimg",
-  htmlUrl: "https://github.com/IxTechCrypto/mujina/releases/tag/v5.2.0",
+    "https://github.com/IxTechCrypto/mujina/releases/download/v5.3.0/nano-mujina-v5.3.0-release.kdimg",
+  kdimgName: "nano-mujina-v5.3.0-release.kdimg",
+  htmlUrl: "https://github.com/IxTechCrypto/mujina/releases/tag/v5.3.0",
   digests: [],
 };
 

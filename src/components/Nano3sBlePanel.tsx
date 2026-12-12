@@ -1,11 +1,17 @@
-import { Bluetooth, CheckCircle2, ExternalLink, Eye, EyeOff, Wifi } from "lucide-react";
+import { Bluetooth, Eye, EyeOff, Wifi } from "lucide-react";
 import { useRef, useState } from "react";
 import {
   AvalonBleClient,
   buildSetSsidCommand,
   type WifiNetwork,
 } from "../lib/ble/avalonBle";
+import {
+  translateHardwareError,
+  type TranslatedDiagnostic,
+} from "../lib/diagnostics/errorTranslator";
 import { ConsolePanel } from "./ConsolePanel";
+import { DiagnosticCard } from "./DiagnosticCard";
+import { HandoffCard } from "./HandoffCard";
 import { Nano3sBleSvg, type HardwareStatus } from "./HardwareArt";
 import { StepCard } from "./StepCard";
 
@@ -23,6 +29,7 @@ export function Nano3sBlePanel() {
   const [networks, setNetworks] = useState<WifiNetwork[]>([]);
   const [scanMsg, setScanMsg] = useState<string | null>(null);
   const [assignedIp, setAssignedIp] = useState<string | null>(null);
+  const [diag, setDiag] = useState<TranslatedDiagnostic | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [logs, setLogs] = useState<string[]>([]);
 
@@ -36,6 +43,7 @@ export function Nano3sBlePanel() {
   const connect = async () => {
     if (isBusy) return;
     setIsBusy(true);
+    setDiag(null);
     setAssignedIp(null);
     setStatusTitle("SCANNING AIRWAVES");
     setStatusDetail("Select your Avalon Nano (nan3s_XXXX) in Chrome's picker...");
@@ -56,6 +64,7 @@ export function Nano3sBlePanel() {
     } catch (err) {
       setStatusTitle("CONNECTION FAILED");
       setStatusDetail((err as Error).message);
+      setDiag(translateHardwareError(err, "nano3s-ble"));
       appendLog((err as Error).message, "error");
     } finally {
       setIsBusy(false);
@@ -72,6 +81,7 @@ export function Nano3sBlePanel() {
   const scanChannels = async () => {
     if (!clientRef.current.isConnected || isBusy) return;
     setIsBusy(true);
+    setDiag(null);
     setNetworks([]);
     try {
       const found = await clientRef.current.scanNetworks(setScanMsg, appendLog);
@@ -83,6 +93,7 @@ export function Nano3sBlePanel() {
       );
     } catch (err) {
       setScanMsg(`Scan error: ${(err as Error).message}`);
+      setDiag(translateHardwareError(err, "nano3s-ble"));
       appendLog((err as Error).message, "error");
     } finally {
       setIsBusy(false);
@@ -93,6 +104,7 @@ export function Nano3sBlePanel() {
     const cleanSsid = ssid.trim();
     if (!cleanSsid || !clientRef.current.isConnected || isBusy) return;
     setIsBusy(true);
+    setDiag(null);
     setAssignedIp(null);
     setStatusTitle("APPLYING CONFIGURATION");
     setStatusDetail(`Pushing credentials for "${cleanSsid}" to miner...`);
@@ -128,6 +140,7 @@ export function Nano3sBlePanel() {
     } catch (err) {
       setStatusTitle("ERROR");
       setStatusDetail((err as Error).message);
+      setDiag(translateHardwareError(err, "nano3s-ble"));
       appendLog((err as Error).message, "error");
     } finally {
       setIsBusy(false);
@@ -306,33 +319,16 @@ export function Nano3sBlePanel() {
             </div>
           </div>
 
+          {diag && <DiagnosticCard diagnostic={diag} onDismiss={() => setDiag(null)} />}
+
           {assignedIp && (
-            <div className="alert success">
-              <div className="row-wrap" style={{ gap: 8 }}>
-                <CheckCircle2 size={16} />
-                <strong>Miner Online • IP: {assignedIp}</strong>
-              </div>
-              <div className="row-wrap" style={{ marginTop: 6 }}>
-                <a
-                  className="btn btn-success"
-                  href={`http://${assignedIp}`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <ExternalLink size={15} />
-                  Open Mujina Dashboard (Port 80)
-                </a>
-                <a
-                  className="btn"
-                  href={`http://${assignedIp}:8088`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <ExternalLink size={15} />
-                  Open Stock (:8088)
-                </a>
-              </div>
-            </div>
+            <HandoffCard
+              mode="network"
+              ip={assignedIp}
+              title={`Avalon Nano 3S Online • ${assignedIp}`}
+              secondaryUrl={`http://${assignedIp}:8088`}
+              secondaryLabel="Open Stock (:8088)"
+            />
           )}
         </StepCard>
       </div>

@@ -1,12 +1,26 @@
 import {
   Bluetooth,
   CheckCircle2,
+  CloudDownload,
   Download,
+  ExternalLink,
   ShieldCheck,
   Usb,
   Zap,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import {
+  translateHardwareError,
+  type TranslatedDiagnostic,
+} from "../lib/diagnostics/errorTranslator";
+import {
+  DEFAULT_FIRMWARE_MANIFEST,
+  fetchFirmwareBinary,
+  FirmwareUnavailableError,
+  getEntriesForTarget,
+  loadFirmwareManifest,
+  type FirmwareManifestEntry,
+} from "../lib/firmware/manifest";
 import { inspectKdimg, type KdimgInfo } from "../lib/k230/kdimg";
 import {
   FALLBACK_NANO3S_RELEASE,
@@ -23,6 +37,7 @@ import {
   waitForUbootDevice,
 } from "../lib/k230/protocol";
 import { ConsolePanel } from "./ConsolePanel";
+import { DiagnosticCard } from "./DiagnosticCard";
 import { FileDropzone } from "./FileDropzone";
 import { Nano3sSvg, type HardwareStatus } from "./HardwareArt";
 import { StepCard } from "./StepCard";
@@ -34,6 +49,16 @@ interface Props {
 export function Nano3sFlashPanel({ onOpenBle }: Props) {
   const [role, setRole] = useState<Nano3sImageRole>("mujina");
   const [release, setRelease] = useState<LatestNano3sRelease>(FALLBACK_NANO3S_RELEASE);
+  const [manifestEntries, setManifestEntries] = useState<FirmwareManifestEntry[]>(() =>
+    getEntriesForTarget(DEFAULT_FIRMWARE_MANIFEST, "nano3s")
+  );
+  const [cloudLoading, setCloudLoading] = useState(false);
+  const [cloudPct, setCloudPct] = useState(0);
+  const [cloudFallback, setCloudFallback] = useState<{
+    message: string;
+    fallbackUrl?: string;
+    expectedSha256?: string;
+  } | null>(null);
 
   const [file, setFile] = useState<File | null>(null);
   const [kdimgInfo, setKdimgInfo] = useState<KdimgInfo | null>(null);
@@ -46,10 +71,17 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
   const [flashPct, setFlashPct] = useState(0);
   const [flashLabel, setFlashLabel] = useState("");
   const [flashDone, setFlashDone] = useState(false);
+  const [diag, setDiag] = useState<TranslatedDiagnostic | null>(null);
   const [logs, setLogs] = useState<string[]>([]);
 
   useEffect(() => {
     fetchGithubNano3sReleases().then(setRelease);
+    loadFirmwareManifest().then((m) => {
+      const entries = getEntriesForTarget(m, "nano3s");
+      if (entries.length > 0) {
+        setManifestEntries(entries);
+      }
+    });
   }, []);
 
   const appendLog = (line: string) => {
@@ -87,8 +119,54 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
 
   const onRoleChange = (nextRole: Nano3sImageRole) => {
     setRole(nextRole);
+    setCloudFallback(null);
     if (file) {
       void handleFile(file, nextRole);
+    }
+  };
+
+  const activeCloudEntry =
+    manifestEntries.find((e) => e.channel === role) ?? null;
+
+  const fetchCloudKdimg = async () => {
+    if (!activeCloudEntry || cloudLoading || isBusy) return;
+    setCloudLoading(true);
+    setCloudPct(0);
+    setCloudFallback(null);
+    setDiag(null);
+    appendLog(`Fetching ${activeCloudEntry.label} from ${activeCloudEntry.url ?? "manifest"}...`);
+    try {
+      const bytes = await fetchFirmwareBinary(activeCloudEntry, (pct) => {
+        setCloudPct(pct);
+      });
+      const urlParts = (activeCloudEntry.url ?? "").split("/");
+      const rawName = urlParts[urlParts.length - 1] || `${activeCloudEntry.id}.kdimg`;
+      const fileName = rawName.endsWith(".kdimg") ? rawName : `${rawName}.kdimg`;
+      const cloudFile = new File([bytes as BlobPart], fileName, {
+        type: "application/octet-stream",
+      });
+      await handleFile(cloudFile, role);
+    } catch (err) {
+      if (err instanceof FirmwareUnavailableError) {
+        const fallbackUrl =
+          err.fallbackReleaseUrl ??
+          (role === "mujina" ? release.kdimgUrl ?? undefined : undefined);
+        setCloudFallback({
+          message:
+            role === "mujina"
+              ? `Direct browser fetch is unavailable here (${err.reason}). Download ${release.tag} .kdimg directly and drop it below.`
+              : `Canaan Stock (04c84d3) is not hosted in this mirror (${err.reason}). Drop your local Avalon_Nano3s_04c84d3_stock.kdimg below.`,
+          fallbackUrl,
+          expectedSha256: activeCloudEntry.sha256,
+        });
+        appendLog(`Cloud fetch fallback: ${err.message}`);
+      } else {
+        const msg = (err as Error).message;
+        setVerifyErr(msg);
+        appendLog(`Cloud fetch error: ${msg}`);
+      }
+    } finally {
+      setCloudLoading(false);
     }
   };
 
@@ -108,6 +186,7 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
   const connectAndFlash = async () => {
     if (!navigator.usb || !file || !kdimgInfo) return;
     setIsBusy(true);
+    setDiag(null);
     setFlashDone(false);
     setFlashPct(0);
     try {
@@ -149,6 +228,7 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
       }
       await runUbootFlash(ubootDev);
     } catch (err) {
+      setDiag(translateHardwareError(err, "k230-webusb"));
       appendLog(`ERROR: ${(err as Error).message}`);
     } finally {
       setIsBusy(false);
@@ -158,6 +238,7 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
   const reconnectUbootAndFlash = async () => {
     if (!navigator.usb || !file || !kdimgInfo) return;
     setIsBusy(true);
+    setDiag(null);
     try {
       const device = await navigator.usb.requestDevice({
         filters: [{ vendorId: K230_VID, productId: K230_PID }],
@@ -170,6 +251,7 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
       }
       await runUbootFlash(device);
     } catch (err) {
+      setDiag(translateHardwareError(err, "k230-webusb"));
       appendLog(`ERROR: ${(err as Error).message}`);
     } finally {
       setIsBusy(false);
@@ -217,18 +299,69 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
             </button>
           </div>
 
-          {role === "mujina" && release.kdimgUrl && (
-            <a
-              className="btn btn-sm"
-              href={release.kdimgUrl}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <Download size={14} />
-              Download {release.tag} .kdimg
-            </a>
-          )}
+          <div className="row-wrap" style={{ gap: 8 }}>
+            {activeCloudEntry && (
+              <button
+                type="button"
+                className="btn btn-sm btn-accent"
+                onClick={fetchCloudKdimg}
+                disabled={cloudLoading || isBusy}
+              >
+                <CloudDownload size={14} />
+                {cloudLoading
+                  ? `Downloading (${cloudPct}%)...`
+                  : "1-Click Fetch & Verify .kdimg"}
+              </button>
+            )}
+            {role === "mujina" && release.kdimgUrl && (
+              <a
+                className="btn btn-sm"
+                href={release.kdimgUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <Download size={14} />
+                Download {release.tag} .kdimg
+              </a>
+            )}
+          </div>
         </div>
+
+        {cloudLoading && (
+          <div className="progress-wrap">
+            <div className="row-wrap" style={{ justifyContent: "space-between" }}>
+              <span>Streaming {activeCloudEntry?.label ?? ".kdimg"}...</span>
+              <span>{cloudPct}%</span>
+            </div>
+            <div className="progress-track">
+              <div className="progress-fill active" style={{ width: `${cloudPct}%` }} />
+            </div>
+          </div>
+        )}
+
+        {cloudFallback && (
+          <div className="alert info" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <div>{cloudFallback.message}</div>
+            <div className="row-wrap" style={{ gap: 8 }}>
+              {cloudFallback.fallbackUrl && (
+                <a
+                  className="btn btn-sm btn-accent"
+                  href={cloudFallback.fallbackUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <ExternalLink size={13} />
+                  Download {release.tag} .kdimg
+                </a>
+              )}
+              {cloudFallback.expectedSha256 && (
+                <span className="code-inline">
+                  Expected SHA-256: {cloudFallback.expectedSha256.slice(0, 16)}...
+                </span>
+              )}
+            </div>
+          </div>
+        )}
 
         <StepCard
           step="01"
@@ -406,6 +539,8 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
               </div>
             </div>
           )}
+
+          {diag && <DiagnosticCard diagnostic={diag} onDismiss={() => setDiag(null)} />}
 
           {flashDone && (
             <div className="alert success">

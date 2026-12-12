@@ -1,0 +1,20 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+/sw.js
+  Cache-Control: no-cache
+
+/manifest.webmanifest
+  Content-Type: application/manifest+json; charset=utf-8
+  Cache-Control: no-cache
+
+/firmware/*
+  Access-Control-Allow-Origin: *
+
+/firmware/manifest.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: no-cache
+
+/loaders/*
+  Access-Control-Allow-Origin: *

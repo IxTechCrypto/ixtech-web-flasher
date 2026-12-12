@@ -1,0 +1,169 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-12T00:00:00Z",
+  "entries": [
+    {
+      "id": "nerdqx-mujina-esp32",
+      "target": "nerdqx",
+      "channel": "mujina",
+      "version": "0.1.0",
+      "label": "mujina-esp32 Standalone",
+      "description": "Standalone Mujina firmware for NerdQX (ESP32-S3 merged 16 MB image, unpadded).",
+      "url": "./firmware/mujina-nerdqx-merged.bin",
+      "fallbackReleaseUrl": "https://github.com/IxTechCrypto/mujina-nerdqx/releases",
+      "sha256": "dc81048606b7dd48decbe35ded427db7d23ca3517057b4ecea418b363a97a399",
+      "sizeBytes": 3066992,
+      "flashOffset": 0,
+      "recommended": true
+    },
+    {
+      "id": "nerdqx-stock-axeos",
+      "target": "nerdqx",
+      "channel": "stock",
+      "version": "latest",
+      "label": "Stock AxeOS / ESP-Miner Restore",
+      "description": "1-click stock AxeOS restore for NerdQX when mirrored locally/CDN, or download from official ESP-Miner-NerdQAxePlus releases.",
+      "url": "./firmware/axeos-nerdqx-stock.bin",
+      "fallbackReleaseUrl": "https://github.com/shufps/ESP-Miner-NerdQAxePlus/releases",
+      "flashOffset": 0
+    },
+    {
+      "id": "bitaxe-gamma-rhapd",
+      "target": "bitaxe-gamma",
+      "channel": "rhapd",
+      "version": "latest",
+      "label": "rhapd USB Pass-Through",
+      "description": "256foundation's modern 0x1209:0x6102 USB pass-through firmware replacing bitaxe-raw.",
+      "url": "./firmware/rhapd-bitaxe-gamma.bin",
+      "fallbackReleaseUrl": "https://github.com/256foundation/rhapd/releases",
+      "flashOffset": 0,
+      "recommended": true
+    },
+    {
+      "id": "bitaxe-gamma-bitaxe-raw",
+      "target": "bitaxe-gamma",
+      "channel": "bitaxe-raw",
+      "version": "legacy",
+      "label": "bitaxe-raw Legacy Pass-Through",
+      "description": "Legacy bitaxe-raw USB pass-through firmware for Bitaxe Gamma (unpadded merged image).",
+      "url": "./firmware/bitaxe-raw-gamma.bin",
+      "sha256": "7b65b3cd1c779c651db29263d820101501a953b756a165afddd15694ca6c06ed",
+      "sizeBytes": 219424,
+      "flashOffset": 0
+    },
+    {
+      "id": "bitaxe-gamma-stock-axeos",
+      "target": "bitaxe-gamma",
+      "channel": "stock",
+      "version": "latest",
+      "label": "Stock AxeOS (esp-miner) Restore",
+      "description": "1-click stock AxeOS restore for Bitaxe Gamma when mirrored, or download from official ESP-Miner releases.",
+      "url": "./firmware/axeos-gamma-stock.bin",
+      "fallbackReleaseUrl": "https://github.com/bitaxeorg/ESP-Miner/releases",
+      "flashOffset": 0
+    },
+    {
+      "id": "nerdqaxe-pp-rhapd",
+      "target": "nerdqaxe-pp",
+      "channel": "rhapd",
+      "version": "latest",
+      "label": "rhapd USB Pass-Through",
+      "description": "256foundation's modern 0x1209:0x6102 USB pass-through firmware for NerdQAxe++.",
+      "url": "./firmware/rhapd-nerdqaxe-pp.bin",
+      "fallbackReleaseUrl": "https://github.com/256foundation/rhapd/releases",
+      "flashOffset": 0,
+      "recommended": true
+    },
+    {
+      "id": "nerdqaxe-pp-bitaxe-raw",
+      "target": "nerdqaxe-pp",
+      "channel": "bitaxe-raw",
+      "version": "legacy",
+      "label": "bitaxe-raw Pass-Through",
+      "description": "Legacy bitaxe-raw USB pass-through firmware for NerdQAxe++ (unpadded merged image).",
+      "url": "./firmware/bitaxe-raw-nerdqaxe-pp.bin",
+      "sha256": "75e168ef4c9b36fef490b46d11e1c32ce84659b96796255626df4c01932300f3",
+      "sizeBytes": 220208,
+      "flashOffset": 0
+    },
+    {
+      "id": "nerdqaxe-pp-stock-axeos",
+      "target": "nerdqaxe-pp",
+      "channel": "stock",
+      "version": "latest",
+      "label": "Stock AxeOS (ESP-Miner-NerdQAxePlus) Restore",
+      "description": "1-click stock AxeOS restore for NerdQAxe++ when mirrored, or download from official ESP-Miner-NerdQAxePlus releases.",
+      "url": "./firmware/axeos-nerdqaxe-pp-stock.bin",
+      "fallbackReleaseUrl": "https://github.com/shufps/ESP-Miner-NerdQAxePlus/releases",
+      "flashOffset": 0
+    },
+    {
+      "id": "bitaxe-nerdqx-rhapd",
+      "target": "bitaxe-nerdqx",
+      "channel": "rhapd",
+      "version": "latest",
+      "label": "rhapd USB Pass-Through",
+      "description": "256foundation's modern 0x1209:0x6102 USB pass-through firmware for NerdQX.",
+      "url": "./firmware/rhapd-nerdqx.bin",
+      "fallbackReleaseUrl": "https://github.com/256foundation/rhapd/releases",
+      "flashOffset": 0,
+      "recommended": true
+    },
+    {
+      "id": "bitaxe-nerdqx-bitaxe-raw",
+      "target": "bitaxe-nerdqx",
+      "channel": "bitaxe-raw",
+      "version": "legacy",
+      "label": "bitaxe-raw Pass-Through",
+      "description": "Legacy bitaxe-raw USB pass-through firmware for NerdQX (unpadded merged image).",
+      "url": "./firmware/bitaxe-raw-nerdqx.bin",
+      "sha256": "52fdb37190b5f4fb80e620210e22ff575ba212a96c3361915ce74bbfbe22ad10",
+      "sizeBytes": 219648,
+      "flashOffset": 0
+    },
+    {
+      "id": "bitaxe-nerdqx-stock-axeos",
+      "target": "bitaxe-nerdqx",
+      "channel": "stock",
+      "version": "latest",
+      "label": "Stock AxeOS Restore",
+      "description": "1-click stock AxeOS restore for NerdQX when mirrored, or download from official ESP-Miner-NerdQAxePlus releases.",
+      "url": "./firmware/axeos-nerdqx-stock.bin",
+      "fallbackReleaseUrl": "https://github.com/shufps/ESP-Miner-NerdQAxePlus/releases",
+      "flashOffset": 0
+    },
+    {
+      "id": "nano3s-mujina-v5.3.0",
+      "target": "nano3s",
+      "channel": "mujina",
+      "version": "v5.3.0",
+      "label": "nano-mujina v5.3.0",
+      "description": "Verified nano-mujina v5.3.0 K230 .kdimg image for Avalon Nano 3S.",
+      "url": "./firmware/nano-mujina-v5.3.0-release.kdimg",
+      "fallbackReleaseUrl": "https://github.com/IxTechCrypto/mujina/releases/download/v5.3.0/nano-mujina-v5.3.0-release.kdimg",
+      "sha256": "72af3d32a517191dd2fdaf35e508793090caff073a8206c7af3ec0251568a3f3",
+      "recommended": true
+    },
+    {
+      "id": "nano3s-mujina-v5.2.0",
+      "target": "nano3s",
+      "channel": "mujina",
+      "version": "v5.2.0",
+      "label": "nano-mujina v5.2.0",
+      "description": "Verified nano-mujina v5.2.0 K230 .kdimg image for Avalon Nano 3S.",
+      "url": "./firmware/nano-mujina-v5.2.0-release.kdimg",
+      "fallbackReleaseUrl": "https://github.com/IxTechCrypto/mujina/releases/download/v5.2.0/nano-mujina-v5.2.0-release.kdimg",
+      "sha256": "5a19dc47480e5f633fef0ef046caf616bf16818078477f0610d6990833967b64"
+    },
+    {
+      "id": "nano3s-stock-04c84d3",
+      "target": "nano3s",
+      "channel": "stock",
+      "version": "04c84d3",
+      "label": "Canaan Nano 3S Stock (04c84d3)",
+      "description": "Verified Canaan Avalon Nano 3S stock firmware (Avalon_Nano3s 04c84d3).",
+      "url": "./firmware/Avalon_Nano3s_04c84d3_stock.kdimg",
+      "sha256": "a5c1e591853b49552b70cdd77030faee8a8c520fcfd7e0537b138ef58b349027"
+    }
+  ]
+}

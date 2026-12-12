@@ -1,0 +1,580 @@
+import { Sha256 } from "../crypto";
+
+export type FirmwareTarget =
+  | "nerdqx"
+  | "bitaxe-gamma"
+  | "nerdqaxe-pp"
+  | "bitaxe-nerdqx"
+  | "nano3s";
+
+export type FirmwareChannel = "mujina" | "rhapd" | "bitaxe-raw" | "stock";
+
+export interface FirmwareManifestEntry {
+  id: string;
+  target: FirmwareTarget;
+  channel: FirmwareChannel;
+  version: string;
+  label: string;
+  description: string;
+  url: string | null;
+  fallbackReleaseUrl?: string;
+  sha256?: string;
+  sizeBytes?: number;
+  flashOffset?: number;
+  recommended?: boolean;
+}
+
+export interface FirmwareManifest {
+  version: number;
+  updatedAt: string;
+  entries: FirmwareManifestEntry[];
+}
+
+export type FirmwareUnavailableReason =
+  | "missing-url"
+  | "http-error"
+  | "html-fallback"
+  | "cors-or-network"
+  | "empty-response";
+
+export class FirmwareUnavailableError extends Error {
+  readonly entryId: string;
+  readonly reason: FirmwareUnavailableReason;
+  readonly fallbackReleaseUrl?: string;
+
+  constructor(
+    message: string,
+    options: {
+      entryId: string;
+      reason: FirmwareUnavailableReason;
+      fallbackReleaseUrl?: string;
+    }
+  ) {
+    super(message);
+    this.name = "FirmwareUnavailableError";
+    this.entryId = options.entryId;
+    this.reason = options.reason;
+    this.fallbackReleaseUrl = options.fallbackReleaseUrl;
+  }
+}
+
+export class FirmwareChecksumError extends Error {
+  readonly entryId: string;
+  readonly expectedSha256: string;
+  readonly actualSha256: string;
+
+  constructor(entryId: string, expectedSha256: string, actualSha256: string) {
+    super(
+      `SHA-256 mismatch for "${entryId}": expected ${expectedSha256}, got ${actualSha256}`
+    );
+    this.name = "FirmwareChecksumError";
+    this.entryId = entryId;
+    this.expectedSha256 = expectedSha256;
+    this.actualSha256 = actualSha256;
+  }
+}
+
+export const DEFAULT_FIRMWARE_MANIFEST: FirmwareManifest = {
+  version: 1,
+  updatedAt: "2026-12-12T00:00:00Z",
+  entries: [
+    // NerdQX (standalone)
+    {
+      id: "nerdqx-mujina-esp32",
+      target: "nerdqx",
+      channel: "mujina",
+      version: "0.1.0",
+      label: "mujina-esp32 Standalone",
+      description:
+        "Standalone Mujina firmware for NerdQX (ESP32-S3 merged 16 MB image, unpadded).",
+      url: "./firmware/mujina-nerdqx-merged.bin",
+      fallbackReleaseUrl: "https://github.com/IxTechCrypto/mujina-nerdqx/releases",
+      sha256:
+        "dc81048606b7dd48decbe35ded427db7d23ca3517057b4ecea418b363a97a399",
+      sizeBytes: 3066992,
+      flashOffset: 0x0,
+      recommended: true,
+    },
+    {
+      id: "nerdqx-stock-axeos",
+      target: "nerdqx",
+      channel: "stock",
+      version: "latest",
+      label: "Stock AxeOS / ESP-Miner Restore",
+      description:
+        "1-click stock AxeOS restore for NerdQX when mirrored locally/CDN, or download from official ESP-Miner-NerdQAxePlus releases.",
+      url: "./firmware/axeos-nerdqx-stock.bin",
+      fallbackReleaseUrl:
+        "https://github.com/shufps/ESP-Miner-NerdQAxePlus/releases",
+      flashOffset: 0x0,
+    },
+
+    // Bitaxe Gamma
+    {
+      id: "bitaxe-gamma-rhapd",
+      target: "bitaxe-gamma",
+      channel: "rhapd",
+      version: "latest",
+      label: "rhapd USB Pass-Through",
+      description:
+        "256foundation's modern 0x1209:0x6102 USB pass-through firmware replacing bitaxe-raw.",
+      url: "./firmware/rhapd-bitaxe-gamma.bin",
+      fallbackReleaseUrl: "https://github.com/256foundation/rhapd/releases",
+      flashOffset: 0x0,
+      recommended: true,
+    },
+    {
+      id: "bitaxe-gamma-bitaxe-raw",
+      target: "bitaxe-gamma",
+      channel: "bitaxe-raw",
+      version: "legacy",
+      label: "bitaxe-raw Legacy Pass-Through",
+      description:
+        "Legacy bitaxe-raw USB pass-through firmware for Bitaxe Gamma (unpadded merged image).",
+      url: "./firmware/bitaxe-raw-gamma.bin",
+      sha256:
+        "7b65b3cd1c779c651db29263d820101501a953b756a165afddd15694ca6c06ed",
+      sizeBytes: 219424,
+      flashOffset: 0x0,
+    },
+    {
+      id: "bitaxe-gamma-stock-axeos",
+      target: "bitaxe-gamma",
+      channel: "stock",
+      version: "latest",
+      label: "Stock AxeOS (esp-miner) Restore",
+      description:
+        "1-click stock AxeOS restore for Bitaxe Gamma when mirrored, or download from official ESP-Miner releases.",
+      url: "./firmware/axeos-gamma-stock.bin",
+      fallbackReleaseUrl: "https://github.com/bitaxeorg/ESP-Miner/releases",
+      flashOffset: 0x0,
+    },
+
+    // NerdQAxe++
+    {
+      id: "nerdqaxe-pp-rhapd",
+      target: "nerdqaxe-pp",
+      channel: "rhapd",
+      version: "latest",
+      label: "rhapd USB Pass-Through",
+      description:
+        "256foundation's modern 0x1209:0x6102 USB pass-through firmware for NerdQAxe++.",
+      url: "./firmware/rhapd-nerdqaxe-pp.bin",
+      fallbackReleaseUrl: "https://github.com/256foundation/rhapd/releases",
+      flashOffset: 0x0,
+      recommended: true,
+    },
+    {
+      id: "nerdqaxe-pp-bitaxe-raw",
+      target: "nerdqaxe-pp",
+      channel: "bitaxe-raw",
+      version: "legacy",
+      label: "bitaxe-raw Pass-Through",
+      description:
+        "Legacy bitaxe-raw USB pass-through firmware for NerdQAxe++ (unpadded merged image).",
+      url: "./firmware/bitaxe-raw-nerdqaxe-pp.bin",
+      sha256:
+        "75e168ef4c9b36fef490b46d11e1c32ce84659b96796255626df4c01932300f3",
+      sizeBytes: 220208,
+      flashOffset: 0x0,
+    },
+    {
+      id: "nerdqaxe-pp-stock-axeos",
+      target: "nerdqaxe-pp",
+      channel: "stock",
+      version: "latest",
+      label: "Stock AxeOS (ESP-Miner-NerdQAxePlus) Restore",
+      description:
+        "1-click stock AxeOS restore for NerdQAxe++ when mirrored, or download from official ESP-Miner-NerdQAxePlus releases.",
+      url: "./firmware/axeos-nerdqaxe-pp-stock.bin",
+      fallbackReleaseUrl:
+        "https://github.com/shufps/ESP-Miner-NerdQAxePlus/releases",
+      flashOffset: 0x0,
+    },
+
+    // NerdQX Pass-Through
+    {
+      id: "bitaxe-nerdqx-rhapd",
+      target: "bitaxe-nerdqx",
+      channel: "rhapd",
+      version: "latest",
+      label: "rhapd USB Pass-Through",
+      description:
+        "256foundation's modern 0x1209:0x6102 USB pass-through firmware for NerdQX.",
+      url: "./firmware/rhapd-nerdqx.bin",
+      fallbackReleaseUrl: "https://github.com/256foundation/rhapd/releases",
+      flashOffset: 0x0,
+      recommended: true,
+    },
+    {
+      id: "bitaxe-nerdqx-bitaxe-raw",
+      target: "bitaxe-nerdqx",
+      channel: "bitaxe-raw",
+      version: "legacy",
+      label: "bitaxe-raw Pass-Through",
+      description:
+        "Legacy bitaxe-raw USB pass-through firmware for NerdQX (unpadded merged image).",
+      url: "./firmware/bitaxe-raw-nerdqx.bin",
+      sha256:
+        "52fdb37190b5f4fb80e620210e22ff575ba212a96c3361915ce74bbfbe22ad10",
+      sizeBytes: 219648,
+      flashOffset: 0x0,
+    },
+    {
+      id: "bitaxe-nerdqx-stock-axeos",
+      target: "bitaxe-nerdqx",
+      channel: "stock",
+      version: "latest",
+      label: "Stock AxeOS Restore",
+      description:
+        "1-click stock AxeOS restore for NerdQX when mirrored, or download from official ESP-Miner-NerdQAxePlus releases.",
+      url: "./firmware/axeos-nerdqx-stock.bin",
+      fallbackReleaseUrl:
+        "https://github.com/shufps/ESP-Miner-NerdQAxePlus/releases",
+      flashOffset: 0x0,
+    },
+
+    // Avalon Nano 3S (K230 .kdimg)
+    {
+      id: "nano3s-mujina-v5.3.0",
+      target: "nano3s",
+      channel: "mujina",
+      version: "v5.3.0",
+      label: "nano-mujina v5.3.0",
+      description:
+        "Verified nano-mujina v5.3.0 K230 .kdimg image for Avalon Nano 3S.",
+      url: "./firmware/nano-mujina-v5.3.0-release.kdimg",
+      fallbackReleaseUrl:
+        "https://github.com/IxTechCrypto/mujina/releases/download/v5.3.0/nano-mujina-v5.3.0-release.kdimg",
+      sha256:
+        "72af3d32a517191dd2fdaf35e508793090caff073a8206c7af3ec0251568a3f3",
+      recommended: true,
+    },
+    {
+      id: "nano3s-mujina-v5.2.0",
+      target: "nano3s",
+      channel: "mujina",
+      version: "v5.2.0",
+      label: "nano-mujina v5.2.0",
+      description:
+        "Verified nano-mujina v5.2.0 K230 .kdimg image for Avalon Nano 3S.",
+      url: "./firmware/nano-mujina-v5.2.0-release.kdimg",
+      fallbackReleaseUrl:
+        "https://github.com/IxTechCrypto/mujina/releases/download/v5.2.0/nano-mujina-v5.2.0-release.kdimg",
+      sha256:
+        "5a19dc47480e5f633fef0ef046caf616bf16818078477f0610d6990833967b64",
+    },
+    {
+      id: "nano3s-stock-04c84d3",
+      target: "nano3s",
+      channel: "stock",
+      version: "04c84d3",
+      label: "Canaan Nano 3S Stock (04c84d3)",
+      description:
+        "Verified Canaan Avalon Nano 3S stock firmware (Avalon_Nano3s 04c84d3).",
+      url: "./firmware/Avalon_Nano3s_04c84d3_stock.kdimg",
+      sha256:
+        "a5c1e591853b49552b70cdd77030faee8a8c520fcfd7e0537b138ef58b349027",
+    },
+  ],
+};
+
+function getEnvManifestUrl(): string | undefined {
+  const meta = import.meta as unknown as {
+    env?: Record<string, string | undefined>;
+  };
+  return meta.env?.VITE_FIRMWARE_MANIFEST_URL || undefined;
+}
+
+function isValidTarget(value: unknown): value is FirmwareTarget {
+  return (
+    value === "nerdqx" ||
+    value === "bitaxe-gamma" ||
+    value === "nerdqaxe-pp" ||
+    value === "bitaxe-nerdqx" ||
+    value === "nano3s"
+  );
+}
+
+function isValidChannel(value: unknown): value is FirmwareChannel {
+  return (
+    value === "mujina" ||
+    value === "rhapd" ||
+    value === "bitaxe-raw" ||
+    value === "stock"
+  );
+}
+
+function isValidManifestEntry(raw: unknown): raw is FirmwareManifestEntry {
+  if (!raw || typeof raw !== "object") return false;
+  const e = raw as Record<string, unknown>;
+  return (
+    typeof e.id === "string" &&
+    e.id.length > 0 &&
+    isValidTarget(e.target) &&
+    isValidChannel(e.channel) &&
+    typeof e.version === "string" &&
+    typeof e.label === "string" &&
+    typeof e.description === "string" &&
+    (e.url === null || typeof e.url === "string")
+  );
+}
+
+function mergeManifests(
+  base: FirmwareManifest,
+  remote: Partial<FirmwareManifest>
+): FirmwareManifest {
+  const validRemoteEntries = Array.isArray(remote.entries)
+    ? remote.entries.filter(isValidManifestEntry)
+    : [];
+
+  if (validRemoteEntries.length === 0) {
+    return base;
+  }
+
+  const byId = new Map<string, FirmwareManifestEntry>();
+  for (const entry of base.entries) {
+    byId.set(entry.id, entry);
+  }
+  for (const entry of validRemoteEntries) {
+    byId.set(entry.id, entry);
+  }
+
+  return {
+    version: typeof remote.version === "number" ? remote.version : base.version,
+    updatedAt:
+      typeof remote.updatedAt === "string" ? remote.updatedAt : base.updatedAt,
+    entries: Array.from(byId.values()),
+  };
+}
+
+/**
+ * Load firmware manifest from `manifestUrl` (or `VITE_FIRMWARE_MANIFEST_URL` / `./firmware/manifest.json`),
+ * merging with `DEFAULT_FIRMWARE_MANIFEST` and falling back cleanly when offline.
+ */
+export async function loadFirmwareManifest(
+  manifestUrl?: string,
+  fetchImpl: typeof fetch = fetch
+): Promise<FirmwareManifest> {
+  const resolvedUrl =
+    manifestUrl ?? getEnvManifestUrl() ?? "./firmware/manifest.json";
+
+  try {
+    const resp = await fetchImpl(resolvedUrl);
+    if (!resp.ok) {
+      return DEFAULT_FIRMWARE_MANIFEST;
+    }
+    const contentType = resp.headers.get("content-type")?.toLowerCase() ?? "";
+    if (contentType.includes("text/html")) {
+      return DEFAULT_FIRMWARE_MANIFEST;
+    }
+    const parsed = (await resp.json()) as Partial<FirmwareManifest>;
+    if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.entries)) {
+      return DEFAULT_FIRMWARE_MANIFEST;
+    }
+    return mergeManifests(DEFAULT_FIRMWARE_MANIFEST, parsed);
+  } catch {
+    return DEFAULT_FIRMWARE_MANIFEST;
+  }
+}
+
+/**
+ * Return manifest entries for a specific hardware target, with recommended entries first.
+ */
+export function getEntriesForTarget(
+  manifest: FirmwareManifest,
+  target: FirmwareTarget
+): FirmwareManifestEntry[] {
+  const matching = manifest.entries.filter((entry) => entry.target === target);
+  return [...matching].sort((a, b) => {
+    const ar = a.recommended ? 1 : 0;
+    const br = b.recommended ? 1 : 0;
+    return br - ar;
+  });
+}
+
+/**
+ * Detect Vite SPA dev-server HTML fallback (HTTP 200 serving index.html for missing static files).
+ */
+export function isHtmlFallback(bytes: Uint8Array): boolean {
+  let i = 0;
+  while (
+    i < bytes.length &&
+    (bytes[i] === 0x20 ||
+      bytes[i] === 0x09 ||
+      bytes[i] === 0x0a ||
+      bytes[i] === 0x0d)
+  ) {
+    i++;
+  }
+  const sliceLen = Math.min(bytes.length - i, 15);
+  if (sliceLen < 5) return false;
+  let prefix = "";
+  for (let j = 0; j < sliceLen; j++) {
+    prefix += String.fromCharCode(bytes[i + j]);
+  }
+  const lower = prefix.toLowerCase();
+  return lower.startsWith("<!doctype") || lower.startsWith("<html");
+}
+
+function concatChunks(chunks: Uint8Array[], totalLength: number): Uint8Array {
+  const out = new Uint8Array(totalLength);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return out;
+}
+
+/**
+ * Stream and verify a firmware binary from a manifest entry.
+ * Rejects HTTP errors, Vite HTML SPA fallbacks, CORS/network errors, and SHA-256 mismatches.
+ */
+export async function fetchFirmwareBinary(
+  entry: FirmwareManifestEntry,
+  onProgress?: (pct: number, loadedBytes: number, totalBytes: number) => void,
+  fetchImpl: typeof fetch = fetch
+): Promise<Uint8Array> {
+  if (!entry.url) {
+    throw new FirmwareUnavailableError(
+      `No direct download URL configured for "${entry.label}".`,
+      {
+        entryId: entry.id,
+        reason: "missing-url",
+        fallbackReleaseUrl: entry.fallbackReleaseUrl,
+      }
+    );
+  }
+
+  let response: Response;
+  try {
+    response = await fetchImpl(entry.url);
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    throw new FirmwareUnavailableError(
+      `Failed to fetch "${entry.label}" from ${entry.url} (network or CORS blocked: ${detail}).`,
+      {
+        entryId: entry.id,
+        reason: "cors-or-network",
+        fallbackReleaseUrl: entry.fallbackReleaseUrl,
+      }
+    );
+  }
+
+  if (!response.ok) {
+    throw new FirmwareUnavailableError(
+      `Firmware "${entry.label}" returned HTTP ${response.status} from ${entry.url}.`,
+      {
+        entryId: entry.id,
+        reason: "http-error",
+        fallbackReleaseUrl: entry.fallbackReleaseUrl,
+      }
+    );
+  }
+
+  const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
+  if (contentType.includes("text/html")) {
+    throw new FirmwareUnavailableError(
+      `Firmware "${entry.label}" is not hosted at ${entry.url} (received HTML SPA fallback).`,
+      {
+        entryId: entry.id,
+        reason: "html-fallback",
+        fallbackReleaseUrl: entry.fallbackReleaseUrl,
+      }
+    );
+  }
+
+  const contentLengthHeader = response.headers.get("content-length");
+  const parsedContentLength = contentLengthHeader
+    ? Number(contentLengthHeader)
+    : 0;
+  const totalBytes =
+    Number.isFinite(parsedContentLength) && parsedContentLength > 0
+      ? parsedContentLength
+      : entry.sizeBytes ?? 0;
+
+  const hasher = new Sha256();
+  let bytes: Uint8Array;
+
+  if (response.body) {
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let loadedBytes = 0;
+    let checkedPrefix = false;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || value.length === 0) continue;
+
+      if (!checkedPrefix) {
+        checkedPrefix = true;
+        if (isHtmlFallback(value)) {
+          await reader.cancel().catch(() => undefined);
+          throw new FirmwareUnavailableError(
+            `Firmware "${entry.label}" is not hosted at ${entry.url} (received HTML content).`,
+            {
+              entryId: entry.id,
+              reason: "html-fallback",
+              fallbackReleaseUrl: entry.fallbackReleaseUrl,
+            }
+          );
+        }
+      }
+
+      chunks.push(value);
+      hasher.update(value);
+      loadedBytes += value.length;
+
+      const effectiveTotal = totalBytes > 0 ? totalBytes : loadedBytes;
+      const pct =
+        totalBytes > 0
+          ? Math.min(100, Math.round((loadedBytes / totalBytes) * 100))
+          : 0;
+      onProgress?.(pct, loadedBytes, effectiveTotal);
+    }
+
+    bytes = concatChunks(chunks, loadedBytes);
+  } else {
+    const buffer = await response.arrayBuffer();
+    bytes = new Uint8Array(buffer);
+    if (isHtmlFallback(bytes)) {
+      throw new FirmwareUnavailableError(
+        `Firmware "${entry.label}" is not hosted at ${entry.url} (received HTML content).`,
+        {
+          entryId: entry.id,
+          reason: "html-fallback",
+          fallbackReleaseUrl: entry.fallbackReleaseUrl,
+        }
+      );
+    }
+    hasher.update(bytes);
+    const effectiveTotal = totalBytes > 0 ? totalBytes : bytes.length;
+    onProgress?.(100, bytes.length, effectiveTotal);
+  }
+
+  if (bytes.length === 0) {
+    throw new FirmwareUnavailableError(
+      `Firmware "${entry.label}" returned an empty response.`,
+      {
+        entryId: entry.id,
+        reason: "empty-response",
+        fallbackReleaseUrl: entry.fallbackReleaseUrl,
+      }
+    );
+  }
+
+  const finalTotal = totalBytes > 0 ? totalBytes : bytes.length;
+  onProgress?.(100, bytes.length, finalTotal);
+
+  if (entry.sha256) {
+    const actualSha256 = hasher.digestHex();
+    const expectedSha256 = entry.sha256.toLowerCase();
+    if (actualSha256 !== expectedSha256) {
+      throw new FirmwareChecksumError(entry.id, expectedSha256, actualSha256);
+    }
+  }
+
+  return bytes;
+}

@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#070a12" />
+      <stop offset="100%" stop-color="#05070c" />
+    </linearGradient>
+    <linearGradient id="cyanNeon" x1="96" y1="96" x2="416" y2="416" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00f0ff" />
+      <stop offset="100%" stop-color="#00ff88" />
+    </linearGradient>
+    <linearGradient id="pinkAccent" x1="160" y1="120" x2="352" y2="392" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ff2e97" />
+      <stop offset="100%" stop-color="#00f0ff" />
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="6" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Obsidian background -->
+  <rect width="512" height="512" rx="96" fill="url(#bgGrad)" />
+
+  <!-- Subtle silicon die grid -->
+  <g stroke="#00f0ff" stroke-opacity="0.08" stroke-width="2">
+    <path d="M128 64v384M256 64v384M384 64v384M64 128h384M64 256h384M64 384h384" />
+  </g>
+
+  <!-- Outer chamfered silicon package frame -->
+  <path
+    d="M116 84h280l32 32v280l-32 32H116l-32-32V116l32-32Z"
+    fill="#0a0f1a"
+    stroke="url(#cyanNeon)"
+    stroke-width="6"
+  />
+
+  <!-- Package pin leads (top / bottom / left / right) -->
+  <g fill="#00f0ff" opacity="0.85">
+    <rect x="164" y="60" width="14" height="24" rx="3" />
+    <rect x="212" y="60" width="14" height="24" rx="3" />
+    <rect x="286" y="60" width="14" height="24" rx="3" />
+    <rect x="334" y="60" width="14" height="24" rx="3" />
+
+    <rect x="164" y="428" width="14" height="24" rx="3" />
+    <rect x="212" y="428" width="14" height="24" rx="3" />
+    <rect x="286" y="428" width="14" height="24" rx="3" />
+    <rect x="334" y="428" width="14" height="24" rx="3" />
+
+    <rect x="60" y="164" width="24" height="14" rx="3" />
+    <rect x="60" y="212" width="24" height="14" rx="3" />
+    <rect x="60" y="286" width="24" height="14" rx="3" />
+    <rect x="60" y="334" width="24" height="14" rx="3" />
+
+    <rect x="428" y="164" width="24" height="14" rx="3" />
+    <rect x="428" y="212" width="24" height="14" rx="3" />
+    <rect x="428" y="286" width="24" height="14" rx="3" />
+    <rect x="428" y="334" width="24" height="14" rx="3" />
+  </g>
+
+  <!-- Corner circuit traces -->
+  <g stroke="#00ff88" stroke-width="4" stroke-linecap="round" opacity="0.75">
+    <path d="M120 144h36l16 16" />
+    <path d="M392 144h-36l-16 16" />
+    <path d="M120 368h36l16-16" />
+    <path d="M392 368h-36l-16-16" />
+  </g>
+
+  <!-- Inner silicon core / Mujina visor emblem -->
+  <g filter="url(#glow)">
+    <!-- Top visor bar -->
+    <path d="M148 164h216l-20 38H168l-20-38Z" fill="url(#cyanNeon)" />
+    <!-- Mid bridge -->
+    <path d="M178 224h156v32H178v-32Z" fill="#00ff88" />
+    <!-- Twin core pillars -->
+    <path d="M196 256h42v100h-42V256Z" fill="#00f0ff" />
+    <path d="M274 256h42v100h-42V256Z" fill="#00f0ff" />
+  </g>
+
+  <!-- Flash bolt / provisioning pulse accent -->
+  <path
+    d="M266 184l-32 54h30l-14 52 38-60h-30l8-46Z"
+    fill="url(#pinkAccent)"
+    stroke="#05070c"
+    stroke-width="3"
+    stroke-linejoin="round"
+  />
+
+  <!-- Pin-1 orientation dot -->
+  <circle cx="122" cy="122" r="8" fill="#ff2e97" />
+</svg>

@@ -1,0 +1,20 @@
+{
+  "name": "Mujina Web Flasher — Silicon Provisioning",
+  "short_name": "Mujina Flash",
+  "description": "Zero-install WebUSB & WebSerial firmware flasher for Mujina, Bitaxe, NerdQX, and Avalon Nano 3S ASIC miners.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#05070c",
+  "theme_color": "#05070c",
+  "categories": ["utilities", "developer"],
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
