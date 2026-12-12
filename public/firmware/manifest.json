@@ -17,14 +17,18 @@
       "recommended": true
     },
     {
-      "id": "nerdqx-stock-axeos",
+      "id": "nerdqx-stock-esp-miner",
       "target": "nerdqx",
       "channel": "stock",
-      "version": "latest",
-      "label": "Stock AxeOS / ESP-Miner Restore",
-      "description": "1-click stock AxeOS restore for NerdQX when mirrored locally/CDN, or download from official ESP-Miner-NerdQAxePlus releases.",
-      "url": "./firmware/axeos-nerdqx-stock.bin",
+      "version": "v1.1.3",
+      "label": "Stock ESP-Miner-NerdQAxe+ (shufps / Pmaxsd)",
+      "description": "Official ESP-Miner-NerdQAxePlus factory firmware for NerdQX maintained by shufps (Pmaxsd).",
+      "url": "https://pub-4d5436f8cf244b3dab75974d0138a132.r2.dev/v1.1.3/esp-miner-factory-NerdQX-v1.1.3.bin",
       "fallbackReleaseUrl": "https://github.com/shufps/ESP-Miner-NerdQAxePlus/releases",
+      "repoUrl": "https://github.com/shufps/ESP-Miner-NerdQAxePlus",
+      "webFlasherUrl": "https://shufps.github.io/nerdqaxe-web-flasher/",
+      "sha256": "738c35ed0ccffd3e06f3191701a8db995fba6727e6801479615f4ec815b3e6c2",
+      "sizeBytes": 15802368,
       "flashOffset": 0
     },
     {
@@ -87,14 +91,18 @@
       "flashOffset": 0
     },
     {
-      "id": "nerdqaxe-pp-stock-axeos",
+      "id": "nerdqaxe-pp-stock-esp-miner",
       "target": "nerdqaxe-pp",
       "channel": "stock",
-      "version": "latest",
-      "label": "Stock AxeOS (ESP-Miner-NerdQAxePlus) Restore",
-      "description": "1-click stock AxeOS restore for NerdQAxe++ when mirrored, or download from official ESP-Miner-NerdQAxePlus releases.",
-      "url": "./firmware/axeos-nerdqaxe-pp-stock.bin",
+      "version": "v1.1.3",
+      "label": "Stock ESP-Miner-NerdQAxe+ (shufps / Pmaxsd)",
+      "description": "Official ESP-Miner-NerdQAxePlus factory firmware for NerdQAxe++ maintained by shufps (Pmaxsd).",
+      "url": "https://pub-4d5436f8cf244b3dab75974d0138a132.r2.dev/v1.1.3/esp-miner-factory-NerdQAxe++-v1.1.3.bin",
       "fallbackReleaseUrl": "https://github.com/shufps/ESP-Miner-NerdQAxePlus/releases",
+      "repoUrl": "https://github.com/shufps/ESP-Miner-NerdQAxePlus",
+      "webFlasherUrl": "https://shufps.github.io/nerdqaxe-web-flasher/",
+      "sha256": "8cd0a487655dd233ef27223b9e2273e4523a2616d5559ca61ee70c39963e6cd6",
+      "sizeBytes": 15802368,
       "flashOffset": 0
     },
     {
@@ -122,14 +130,18 @@
       "flashOffset": 0
     },
     {
-      "id": "bitaxe-nerdqx-stock-axeos",
+      "id": "bitaxe-nerdqx-stock-esp-miner",
       "target": "bitaxe-nerdqx",
       "channel": "stock",
-      "version": "latest",
-      "label": "Stock AxeOS Restore",
-      "description": "1-click stock AxeOS restore for NerdQX when mirrored, or download from official ESP-Miner-NerdQAxePlus releases.",
-      "url": "./firmware/axeos-nerdqx-stock.bin",
+      "version": "v1.1.3",
+      "label": "Stock ESP-Miner-NerdQAxe+ (shufps / Pmaxsd)",
+      "description": "Official ESP-Miner-NerdQAxePlus factory firmware for NerdQX maintained by shufps (Pmaxsd).",
+      "url": "https://pub-4d5436f8cf244b3dab75974d0138a132.r2.dev/v1.1.3/esp-miner-factory-NerdQX-v1.1.3.bin",
       "fallbackReleaseUrl": "https://github.com/shufps/ESP-Miner-NerdQAxePlus/releases",
+      "repoUrl": "https://github.com/shufps/ESP-Miner-NerdQAxePlus",
+      "webFlasherUrl": "https://shufps.github.io/nerdqaxe-web-flasher/",
+      "sha256": "738c35ed0ccffd3e06f3191701a8db995fba6727e6801479615f4ec815b3e6c2",
+      "sizeBytes": 15802368,
       "flashOffset": 0
     },
     {

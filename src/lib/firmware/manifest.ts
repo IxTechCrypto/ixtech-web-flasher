@@ -18,11 +18,24 @@ export interface FirmwareManifestEntry {
   description: string;
   url: string | null;
   fallbackReleaseUrl?: string;
+  repoUrl?: string;
+  webFlasherUrl?: string;
   sha256?: string;
   sizeBytes?: number;
   flashOffset?: number;
   recommended?: boolean;
 }
+
+export const SHUFPS_NERDQAXE_REPO_URL =
+  "https://github.com/shufps/ESP-Miner-NerdQAxePlus";
+export const SHUFPS_NERDQAXE_RELEASES_URL =
+  "https://github.com/shufps/ESP-Miner-NerdQAxePlus/releases";
+export const SHUFPS_NERDQAXE_RELEASES_API =
+  "https://api.github.com/repos/shufps/ESP-Miner-NerdQAxePlus/releases?per_page=8";
+export const SHUFPS_NERDQAXE_R2_BASE_URL =
+  "https://pub-4d5436f8cf244b3dab75974d0138a132.r2.dev";
+export const SHUFPS_NERDQAXE_WEB_FLASHER_URL =
+  "https://shufps.github.io/nerdqaxe-web-flasher/";
 
 export interface FirmwareManifest {
   version: number;
@@ -96,16 +109,20 @@ export const DEFAULT_FIRMWARE_MANIFEST: FirmwareManifest = {
       recommended: true,
     },
     {
-      id: "nerdqx-stock-axeos",
+      id: "nerdqx-stock-esp-miner",
       target: "nerdqx",
       channel: "stock",
-      version: "latest",
-      label: "Stock AxeOS / ESP-Miner Restore",
+      version: "v1.1.3",
+      label: "Stock ESP-Miner-NerdQAxe+ (shufps / Pmaxsd)",
       description:
-        "1-click stock AxeOS restore for NerdQX when mirrored locally/CDN, or download from official ESP-Miner-NerdQAxePlus releases.",
-      url: "./firmware/axeos-nerdqx-stock.bin",
-      fallbackReleaseUrl:
-        "https://github.com/shufps/ESP-Miner-NerdQAxePlus/releases",
+        "Official ESP-Miner-NerdQAxePlus factory firmware for NerdQX maintained by shufps (Pmaxsd).",
+      url: "https://pub-4d5436f8cf244b3dab75974d0138a132.r2.dev/v1.1.3/esp-miner-factory-NerdQX-v1.1.3.bin",
+      fallbackReleaseUrl: SHUFPS_NERDQAXE_RELEASES_URL,
+      repoUrl: SHUFPS_NERDQAXE_REPO_URL,
+      webFlasherUrl: SHUFPS_NERDQAXE_WEB_FLASHER_URL,
+      sha256:
+        "738c35ed0ccffd3e06f3191701a8db995fba6727e6801479615f4ec815b3e6c2",
+      sizeBytes: 15802368,
       flashOffset: 0x0,
     },
 
@@ -179,16 +196,20 @@ export const DEFAULT_FIRMWARE_MANIFEST: FirmwareManifest = {
       flashOffset: 0x0,
     },
     {
-      id: "nerdqaxe-pp-stock-axeos",
+      id: "nerdqaxe-pp-stock-esp-miner",
       target: "nerdqaxe-pp",
       channel: "stock",
-      version: "latest",
-      label: "Stock AxeOS (ESP-Miner-NerdQAxePlus) Restore",
+      version: "v1.1.3",
+      label: "Stock ESP-Miner-NerdQAxe+ (shufps / Pmaxsd)",
       description:
-        "1-click stock AxeOS restore for NerdQAxe++ when mirrored, or download from official ESP-Miner-NerdQAxePlus releases.",
-      url: "./firmware/axeos-nerdqaxe-pp-stock.bin",
-      fallbackReleaseUrl:
-        "https://github.com/shufps/ESP-Miner-NerdQAxePlus/releases",
+        "Official ESP-Miner-NerdQAxePlus factory firmware for NerdQAxe++ maintained by shufps (Pmaxsd).",
+      url: "https://pub-4d5436f8cf244b3dab75974d0138a132.r2.dev/v1.1.3/esp-miner-factory-NerdQAxe++-v1.1.3.bin",
+      fallbackReleaseUrl: SHUFPS_NERDQAXE_RELEASES_URL,
+      repoUrl: SHUFPS_NERDQAXE_REPO_URL,
+      webFlasherUrl: SHUFPS_NERDQAXE_WEB_FLASHER_URL,
+      sha256:
+        "8cd0a487655dd233ef27223b9e2273e4523a2616d5559ca61ee70c39963e6cd6",
+      sizeBytes: 15802368,
       flashOffset: 0x0,
     },
 
@@ -221,16 +242,20 @@ export const DEFAULT_FIRMWARE_MANIFEST: FirmwareManifest = {
       flashOffset: 0x0,
     },
     {
-      id: "bitaxe-nerdqx-stock-axeos",
+      id: "bitaxe-nerdqx-stock-esp-miner",
       target: "bitaxe-nerdqx",
       channel: "stock",
-      version: "latest",
-      label: "Stock AxeOS Restore",
+      version: "v1.1.3",
+      label: "Stock ESP-Miner-NerdQAxe+ (shufps / Pmaxsd)",
       description:
-        "1-click stock AxeOS restore for NerdQX when mirrored, or download from official ESP-Miner-NerdQAxePlus releases.",
-      url: "./firmware/axeos-nerdqx-stock.bin",
-      fallbackReleaseUrl:
-        "https://github.com/shufps/ESP-Miner-NerdQAxePlus/releases",
+        "Official ESP-Miner-NerdQAxePlus factory firmware for NerdQX maintained by shufps (Pmaxsd).",
+      url: "https://pub-4d5436f8cf244b3dab75974d0138a132.r2.dev/v1.1.3/esp-miner-factory-NerdQX-v1.1.3.bin",
+      fallbackReleaseUrl: SHUFPS_NERDQAXE_RELEASES_URL,
+      repoUrl: SHUFPS_NERDQAXE_REPO_URL,
+      webFlasherUrl: SHUFPS_NERDQAXE_WEB_FLASHER_URL,
+      sha256:
+        "738c35ed0ccffd3e06f3191701a8db995fba6727e6801479615f4ec815b3e6c2",
+      sizeBytes: 15802368,
       flashOffset: 0x0,
     },
 
@@ -375,6 +400,118 @@ export async function loadFirmwareManifest(
     return mergeManifests(DEFAULT_FIRMWARE_MANIFEST, parsed);
   } catch {
     return DEFAULT_FIRMWARE_MANIFEST;
+  }
+}
+
+/**
+ * Query `shufps/ESP-Miner-NerdQAxePlus` GitHub Releases API to keep NerdQX and NerdQAxe++
+ * stock factory `.bin` URLs (served via Pmaxsd's public R2 CDN) and SHA-256 digests synced
+ * with the latest stable upstream release. Gracefully returns `manifest` if offline.
+ */
+export async function refreshLiveNerdQaxeStockEntries(
+  manifest: FirmwareManifest,
+  fetchImpl: typeof fetch = fetch
+): Promise<FirmwareManifest> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4500);
+    const resp = await fetchImpl(SHUFPS_NERDQAXE_RELEASES_API, {
+      headers: { Accept: "application/vnd.github+json" },
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!resp.ok) return manifest;
+
+    const releases = (await resp.json()) as Array<{
+      draft?: boolean;
+      prerelease?: boolean;
+      tag_name?: string;
+      html_url?: string;
+      assets?: Array<{
+        name?: string;
+        size?: number;
+        digest?: string | null;
+      }>;
+    }>;
+    if (!Array.isArray(releases)) return manifest;
+
+    const extractDigest = (digest?: string | null): string | undefined => {
+      const m = (digest ?? "").match(/^sha256:([0-9a-fA-F]{64})$/);
+      return m ? m[1].toLowerCase() : undefined;
+    };
+
+    let nerdQxAsset: { tag: string; name: string; size?: number; sha256?: string; htmlUrl?: string } | null = null;
+    let nerdQaxePpAsset: { tag: string; name: string; size?: number; sha256?: string; htmlUrl?: string } | null = null;
+
+    for (const rel of releases) {
+      if (rel.draft || rel.prerelease) continue;
+      const tag = (rel.tag_name ?? "").trim();
+      if (!tag) continue;
+      const assets = rel.assets ?? [];
+
+      if (!nerdQxAsset) {
+        const expectedPrefix = `esp-miner-factory-nerdqx-${tag}`.toLowerCase();
+        const found = assets.find((a) => (a.name ?? "").toLowerCase().startsWith(expectedPrefix));
+        if (found?.name) {
+          nerdQxAsset = {
+            tag,
+            name: found.name,
+            size: found.size,
+            sha256: extractDigest(found.digest),
+            htmlUrl: rel.html_url,
+          };
+        }
+      }
+
+      if (!nerdQaxePpAsset) {
+        const expectedPrefix = `esp-miner-factory-nerdqaxe++-${tag}`.toLowerCase();
+        const found = assets.find((a) => (a.name ?? "").toLowerCase().startsWith(expectedPrefix));
+        if (found?.name) {
+          nerdQaxePpAsset = {
+            tag,
+            name: found.name,
+            size: found.size,
+            sha256: extractDigest(found.digest),
+            htmlUrl: rel.html_url,
+          };
+        }
+      }
+
+      if (nerdQxAsset && nerdQaxePpAsset) break;
+    }
+
+    if (!nerdQxAsset && !nerdQaxePpAsset) return manifest;
+
+    const updatedEntries = manifest.entries.map((entry) => {
+      if (
+        (entry.id === "nerdqx-stock-esp-miner" || entry.id === "bitaxe-nerdqx-stock-esp-miner") &&
+        nerdQxAsset
+      ) {
+        return {
+          ...entry,
+          version: nerdQxAsset.tag,
+          url: `${SHUFPS_NERDQAXE_R2_BASE_URL}/${nerdQxAsset.tag}/${nerdQxAsset.name}`,
+          sha256: nerdQxAsset.sha256 ?? entry.sha256,
+          sizeBytes: nerdQxAsset.size ?? entry.sizeBytes,
+          fallbackReleaseUrl: nerdQxAsset.htmlUrl ?? entry.fallbackReleaseUrl,
+        };
+      }
+      if (entry.id === "nerdqaxe-pp-stock-esp-miner" && nerdQaxePpAsset) {
+        return {
+          ...entry,
+          version: nerdQaxePpAsset.tag,
+          url: `${SHUFPS_NERDQAXE_R2_BASE_URL}/${nerdQaxePpAsset.tag}/${nerdQaxePpAsset.name}`,
+          sha256: nerdQaxePpAsset.sha256 ?? entry.sha256,
+          sizeBytes: nerdQaxePpAsset.size ?? entry.sizeBytes,
+          fallbackReleaseUrl: nerdQaxePpAsset.htmlUrl ?? entry.fallbackReleaseUrl,
+        };
+      }
+      return entry;
+    });
+
+    return { ...manifest, entries: updatedEntries };
+  } catch {
+    return manifest;
   }
 }
 

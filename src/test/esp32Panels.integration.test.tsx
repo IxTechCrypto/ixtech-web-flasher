@@ -217,14 +217,16 @@ function setupManifestAndBinaryFetch(options?: {
         recommended: true,
       },
       {
-        id: "nerdqx-stock-axeos",
+        id: "nerdqx-stock-esp-miner",
         target: "nerdqx",
         channel: "stock",
-        version: "latest",
-        label: "Stock AxeOS / ESP-Miner Restore",
-        description: "Test NerdQX stock restore",
-        url: "./firmware/axeos-nerdqx-stock.bin",
+        version: "v1.1.3",
+        label: "Stock ESP-Miner-NerdQAxe+ (shufps / Pmaxsd)",
+        description: "Test NerdQX stock ESP-Miner-NerdQAxePlus restore",
+        url: "./firmware/esp-miner-factory-nerdqx.bin",
         fallbackReleaseUrl: "https://github.com/shufps/ESP-Miner-NerdQAxePlus/releases",
+        repoUrl: "https://github.com/shufps/ESP-Miner-NerdQAxePlus",
+        webFlasherUrl: "https://shufps.github.io/nerdqaxe-web-flasher/",
         flashOffset: 0x0,
       },
       {
@@ -301,7 +303,10 @@ function setupManifestAndBinaryFetch(options?: {
         },
       });
     }
-    if (url.includes("axeos-nerdqx-stock.bin") || url.includes("axeos-gamma-stock.bin")) {
+    if (
+      url.includes("esp-miner-factory-nerdqx.bin") ||
+      url.includes("axeos-gamma-stock.bin")
+    ) {
       if (options?.stockHtmlFallback) {
         return new Response("<!doctype html><html><body>SPA</body></html>", {
           status: 200,
@@ -530,7 +535,7 @@ describe("ESP32 Panels Full End-to-End Integration Suite", () => {
     expect(mockWriteFlash.mock.calls[0][0].eraseAll).toBe(true);
   });
 
-  it("5. NerdQX — Custom Local .bin, Raw ELF Safety Rejection, Multi-Segment, & Unmirrored Stock AxeOS Fallback", async () => {
+  it("5. NerdQX — Custom Local .bin, Raw ELF Safety Rejection, Multi-Segment, & Stock ESP-Miner-NerdQAxe+ Attribution/Fallback", async () => {
     const user = userEvent.setup({ applyAccept: false });
     setupManifestAndBinaryFetch({ stockHtmlFallback: true });
     const serialHandle = createMockSerialPort();
@@ -538,10 +543,14 @@ describe("ESP32 Panels Full End-to-End Integration Suite", () => {
 
     const { container } = render(<NerdQxPanel />);
 
-    // 1) Stock AxeOS HTML fallback
+    // 1) Stock ESP-Miner-NerdQAxe+ (shufps / Pmaxsd) links & HTML fallback
     const fwSelect = screen.getByLabelText("Firmware") as HTMLSelectElement;
-    await user.selectOptions(fwSelect, "nerdqx-stock-axeos");
-    await user.click(screen.getByRole("button", { name: /Connect & Flash Stock AxeOS/i }));
+    await user.selectOptions(fwSelect, "nerdqx-stock-esp-miner");
+    expect(screen.getByText(/shufps\/ESP-Miner-NerdQAxePlus \(Pmaxsd\)/i)).toBeTruthy();
+    expect(screen.getByText(/Nerd\*axe Web Flasher/i)).toBeTruthy();
+    await user.click(
+      screen.getByRole("button", { name: /Connect & Flash Stock ESP-Miner-NerdQAxe\+/i })
+    );
 
     expect(await screen.findByText(/Download from Official Releases/i)).toBeTruthy();
     const uploadLocalBtn = screen.getByRole("button", { name: /Upload Local \.bin/i });

@@ -47,6 +47,9 @@ import {
   FirmwareUnavailableError,
   getEntriesForTarget,
   loadFirmwareManifest,
+  refreshLiveNerdQaxeStockEntries,
+  SHUFPS_NERDQAXE_REPO_URL,
+  SHUFPS_NERDQAXE_WEB_FLASHER_URL,
   type FirmwareManifest,
   type FirmwareManifestEntry,
 } from "../lib/firmware/manifest";
@@ -128,8 +131,10 @@ export function NerdQxPanel() {
   useEffect(() => {
     let active = true;
     loadFirmwareManifest()
-      .then((loaded) => {
+      .then(async (loaded) => {
         if (active) setManifest(loaded);
+        const refreshed = await refreshLiveNerdQaxeStockEntries(loaded);
+        if (active) setManifest(refreshed);
       })
       .catch(() => {});
     return () => {
@@ -524,7 +529,9 @@ export function NerdQxPanel() {
     ? progressLabel || `Flashing ${progress}%...`
     : port
     ? `Flash ${selectedEntry ? selectedEntry.label : "NerdQX Firmware"}`
-    : `Connect & Flash ${selectedEntry?.channel === "stock" ? "Stock AxeOS" : "NerdQX"}`;
+    : `Connect & Flash ${
+        selectedEntry?.channel === "stock" ? "Stock ESP-Miner-NerdQAxe+" : "NerdQX"
+      }`;
 
   const benchTools = (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -638,6 +645,28 @@ export function NerdQxPanel() {
           <option value={CUSTOM_LOCAL_ID}>Custom local .bin file...</option>
           <option value={MULTI_SEG_ID}>Advanced multi-segment (0x0 / 0x8000 / 0x10000)...</option>
         </select>
+        {isStockChannel && (
+          <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 4 }}>
+            Official upstream:{" "}
+            <a
+              href={selectedEntry?.repoUrl ?? SHUFPS_NERDQAXE_REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ color: "var(--accent)" }}
+            >
+              shufps/ESP-Miner-NerdQAxePlus (Pmaxsd)
+            </a>{" "}
+            •{" "}
+            <a
+              href={selectedEntry?.webFlasherUrl ?? SHUFPS_NERDQAXE_WEB_FLASHER_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ color: "var(--accent)" }}
+            >
+              Nerd*axe Web Flasher
+            </a>
+          </div>
+        )}
       </div>
 
       {/* Progressive Disclosure: File upload ONLY appears when Custom Local or Multi-Segment is picked */}
@@ -916,17 +945,29 @@ export function NerdQxPanel() {
         <HandoffCard
           mode="network"
           ip={detectedIp ?? undefined}
-          softApUrl={!detectedIp && !wifiSsid.trim() ? "192.168.71.1" : undefined}
+          softApUrl={
+            !detectedIp
+              ? isStockChannel
+                ? "192.168.4.1"
+                : !wifiSsid.trim()
+                ? "192.168.71.1"
+                : undefined
+              : undefined
+          }
           title={
             detectedIp
               ? `NerdQX Online • ${detectedIp}`
+              : isStockChannel
+              ? "Stock ESP-Miner-NerdQAxe+ Restored"
               : seedNvs && wifiSsid.trim()
               ? `NerdQX Flashed & Wi-Fi Configured ("${wifiSsid.trim()}")`
               : "NerdQX Flashed — Join Mujina-NerdQX Wi-Fi"
           }
           subtitle={
             detectedIp
-              ? "Scan QR or open the onboard Mujina dashboard."
+              ? "Scan QR or open the onboard dashboard."
+              : isStockChannel
+              ? "Join the NerdQX SoftAP (192.168.4.1) or check your router DHCP list to open ESP-Miner-NerdQAxe+."
               : seedNvs && wifiSsid.trim()
               ? "Open Console & Live UART below to watch DHCP IP assignment, or check your router."
               : "Connect to Wi-Fi 'Mujina-NerdQX' or scan QR on the miner LCD to open http://192.168.71.1."

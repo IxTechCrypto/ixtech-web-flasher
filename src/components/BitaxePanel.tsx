@@ -34,6 +34,9 @@ import {
   FirmwareUnavailableError,
   getEntriesForTarget,
   loadFirmwareManifest,
+  refreshLiveNerdQaxeStockEntries,
+  SHUFPS_NERDQAXE_REPO_URL,
+  SHUFPS_NERDQAXE_WEB_FLASHER_URL,
   type FirmwareChannel,
   type FirmwareManifest,
   type FirmwareManifestEntry,
@@ -112,8 +115,10 @@ export function BitaxePanel() {
   useEffect(() => {
     let active = true;
     loadFirmwareManifest()
-      .then((loaded) => {
+      .then(async (loaded) => {
         if (active) setManifest(loaded);
+        const refreshed = await refreshLiveNerdQaxeStockEntries(loaded);
+        if (active) setManifest(refreshed);
       })
       .catch(() => {});
     return () => {
@@ -142,6 +147,7 @@ export function BitaxePanel() {
   );
 
   const selectedChannel: FirmwareChannel = selectedEntry ? selectedEntry.channel : "rhapd";
+  const stockName = model === "gamma" ? "Stock AxeOS" : "Stock ESP-Miner-NerdQAxe+";
 
   const appendLog = (line: string) => {
     setLogs((prev) => [...prev.slice(-200), `[${new Date().toLocaleTimeString()}] ${line}`]);
@@ -470,12 +476,34 @@ export function BitaxePanel() {
           ))}
           <option value={CUSTOM_LOCAL_ID}>Custom local .bin file...</option>
         </select>
+        {!isCustomLocal && selectedChannel === "stock" && model !== "gamma" && (
+          <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 4 }}>
+            Official upstream:{" "}
+            <a
+              href={selectedEntry?.repoUrl ?? SHUFPS_NERDQAXE_REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ color: "var(--accent)" }}
+            >
+              shufps/ESP-Miner-NerdQAxePlus (Pmaxsd)
+            </a>{" "}
+            •{" "}
+            <a
+              href={selectedEntry?.webFlasherUrl ?? SHUFPS_NERDQAXE_WEB_FLASHER_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ color: "var(--accent)" }}
+            >
+              Nerd*axe Web Flasher
+            </a>
+          </div>
+        )}
       </div>
 
       {isCustomLocal && (
         <FileDropzone
           accept=".bin"
-          title="Drop merged rhapd, bitaxe-raw, or Stock AxeOS .bin here"
+          title={`Drop merged rhapd, bitaxe-raw, or ${stockName} .bin here`}
           subtitle="Flashes at offset 0x0"
           fileInfo={binFile ? { name: binFile.name, sizeBytes: binFile.data.length } : null}
           onFile={(f) => void handleBinFile(f)}
@@ -537,8 +565,8 @@ export function BitaxePanel() {
               {asic.supported
                 ? "Verified compatible with mujina-minerd."
                 : selectedChannel === "stock"
-                ? "Non-BM1370 board detected — Stock AxeOS restore allowed."
-                : "Blocked! mujina-minerd only supports BM1370. Refusing to overwrite AxeOS."}
+                ? `Non-BM1370 board detected — ${stockName} restore allowed.`
+                : `Blocked! mujina-minerd only supports BM1370. Refusing to overwrite ${stockName}.`}
             </span>
           </div>
         </div>
@@ -622,15 +650,15 @@ export function BitaxePanel() {
           title={
             selectedChannel === "stock"
               ? detectedIp
-                ? `Stock AxeOS Online • ${detectedIp}`
-                : "Stock AxeOS Restored — Join Bitaxe Wi-Fi"
+                ? `${stockName} Online • ${detectedIp}`
+                : `${stockName} Restored — Join Miner Wi-Fi`
               : undefined
           }
           subtitle={
             selectedChannel === "stock"
               ? detectedIp
-                ? "Scan QR or open the stock AxeOS dashboard."
-                : "Connect to the Bitaxe SoftAP (192.168.4.1) to reconfigure stock AxeOS."
+                ? `Scan QR or open the ${stockName} dashboard.`
+                : `Connect to the miner SoftAP (192.168.4.1) to reconfigure ${stockName}.`
               : undefined
           }
         />

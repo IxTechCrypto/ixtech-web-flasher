@@ -7,6 +7,10 @@ import {
   fetchFirmwareBinary,
   getEntriesForTarget,
   loadFirmwareManifest,
+  refreshLiveNerdQaxeStockEntries,
+  SHUFPS_NERDQAXE_R2_BASE_URL,
+  SHUFPS_NERDQAXE_REPO_URL,
+  SHUFPS_NERDQAXE_WEB_FLASHER_URL,
   type FirmwareManifestEntry,
 } from "./manifest";
 
@@ -273,5 +277,72 @@ describe("firmware manifest", () => {
     expect(updatedGamma?.version).toBe("v0.9.0");
     // Other default entries remain intact
     expect(merged.entries.some((e) => e.id === "nerdqx-mujina-esp32")).toBe(true);
+  });
+
+  it("points NerdQX and NerdQAxe++ stock entries to shufps/ESP-Miner-NerdQAxePlus (Pmaxsd) and refreshes live R2 releases", async () => {
+    const nerdQxStock = DEFAULT_FIRMWARE_MANIFEST.entries.find(
+      (e) => e.id === "nerdqx-stock-esp-miner"
+    );
+    const nerdQaxeStock = DEFAULT_FIRMWARE_MANIFEST.entries.find(
+      (e) => e.id === "nerdqaxe-pp-stock-esp-miner"
+    );
+    expect(nerdQxStock?.label).toContain("ESP-Miner-NerdQAxe+");
+    expect(nerdQxStock?.label).not.toContain("AxeOS");
+    expect(nerdQxStock?.repoUrl).toBe(SHUFPS_NERDQAXE_REPO_URL);
+    expect(nerdQxStock?.webFlasherUrl).toBe(SHUFPS_NERDQAXE_WEB_FLASHER_URL);
+    expect(nerdQxStock?.url).toContain(SHUFPS_NERDQAXE_R2_BASE_URL);
+    expect(nerdQaxeStock?.repoUrl).toBe(SHUFPS_NERDQAXE_REPO_URL);
+
+    const newQxHash = "a".repeat(64);
+    const newPpHash = "b".repeat(64);
+    const mockGithubFetch: typeof fetch = async () =>
+      new Response(
+        JSON.stringify([
+          {
+            draft: false,
+            prerelease: true,
+            tag_name: "v1.2.0-rc.1",
+            assets: [{ name: "esp-miner-factory-NerdQX-v1.2.0-rc.1.bin" }],
+          },
+          {
+            draft: false,
+            prerelease: false,
+            tag_name: "v1.2.0",
+            html_url: "https://github.com/shufps/ESP-Miner-NerdQAxePlus/releases/tag/v1.2.0",
+            assets: [
+              {
+                name: "esp-miner-factory-NerdQX-v1.2.0.bin",
+                size: 16000000,
+                digest: `sha256:${newQxHash}`,
+              },
+              {
+                name: "esp-miner-factory-NerdQAxe++-v1.2.0.bin",
+                size: 16000512,
+                digest: `sha256:${newPpHash}`,
+              },
+            ],
+          },
+        ]),
+        { status: 200, headers: { "content-type": "application/json" } }
+      );
+
+    const refreshed = await refreshLiveNerdQaxeStockEntries(
+      DEFAULT_FIRMWARE_MANIFEST,
+      mockGithubFetch
+    );
+    const updatedQx = refreshed.entries.find((e) => e.id === "nerdqx-stock-esp-miner");
+    const updatedBitaxeQx = refreshed.entries.find(
+      (e) => e.id === "bitaxe-nerdqx-stock-esp-miner"
+    );
+    const updatedPp = refreshed.entries.find((e) => e.id === "nerdqaxe-pp-stock-esp-miner");
+
+    expect(updatedQx?.version).toBe("v1.2.0");
+    expect(updatedQx?.url).toBe(
+      `${SHUFPS_NERDQAXE_R2_BASE_URL}/v1.2.0/esp-miner-factory-NerdQX-v1.2.0.bin`
+    );
+    expect(updatedQx?.sha256).toBe(newQxHash);
+    expect(updatedBitaxeQx?.version).toBe("v1.2.0");
+    expect(updatedPp?.version).toBe("v1.2.0");
+    expect(updatedPp?.sha256).toBe(newPpHash);
   });
 });
