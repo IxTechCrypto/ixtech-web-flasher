@@ -693,11 +693,12 @@ describe("ESP32 Panels Full End-to-End Integration Suite", () => {
 
     // Test board switcher (Bitaxe Gamma, NerdQAxe++, NerdQX)
     await user.click(screen.getByRole("button", { name: "NerdQAxe++" }));
-    expect(screen.getByText(/4× BM1370 • ESP32-S3/i)).toBeTruthy();
+    expect(screen.getByText(/4× BM1370 • Hosted Mode/i)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "NerdQX" }));
-    expect(screen.getByText(/4× BM1370 • Pass-Through/i)).toBeTruthy();
+    expect(screen.getByText(/4× BM1370 • Hosted Mode/i)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Bitaxe Gamma" }));
-    expect(screen.getByText(/1× BM1370 • ESP32-S3/i)).toBeTruthy();
+    expect(screen.getByText(/1× BM1370 • Hosted Mode/i)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Hosted Mode/i })).toBeTruthy();
 
     // Connect & Verify Board -> BM1370 unlocks Flash
     await user.click(screen.getByRole("button", { name: /Connect & Verify Board/i }));

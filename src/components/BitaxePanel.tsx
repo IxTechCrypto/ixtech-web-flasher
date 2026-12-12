@@ -56,9 +56,9 @@ const MODEL_OPTIONS: Array<{
   name: string;
   spec: string;
 }> = [
-  { id: "gamma", target: "bitaxe-gamma", name: "Bitaxe Gamma", spec: "1× BM1370 • ESP32-S3" },
-  { id: "nerdqaxe-pp", target: "nerdqaxe-pp", name: "NerdQAxe++", spec: "4× BM1370 • ESP32-S3" },
-  { id: "nerdqx", target: "bitaxe-nerdqx", name: "NerdQX", spec: "4× BM1370 • Pass-Through" },
+  { id: "gamma", target: "bitaxe-gamma", name: "Bitaxe Gamma", spec: "1× BM1370 • Hosted Mode" },
+  { id: "nerdqaxe-pp", target: "nerdqaxe-pp", name: "NerdQAxe++", spec: "4× BM1370 • Hosted Mode" },
+  { id: "nerdqx", target: "bitaxe-nerdqx", name: "NerdQX", spec: "4× BM1370 • Hosted Mode" },
 ];
 
 const MODEL_TO_TARGET: Record<BitaxeHardwareModel, FirmwareTarget> = {
@@ -410,8 +410,9 @@ export function BitaxePanel() {
 
   return (
     <CommandDeck
-      title="USB Pass-Through Flash"
-      subtitle="Turn a BM1370 Bitaxe or NerdQAxe++ into a USB hashboard driven by mujina-minerd."
+      title="Hosted Mode Flash"
+      subtitle="Install Hosted Mode USB firmware (rhapd / bitaxe-raw) driven by mujina-minerd on a host PC or Pi."
+      operatingMode="hosted"
       boardName={activeModelMeta.name}
       status={hwStatus}
       statusLabel={statusLabel}

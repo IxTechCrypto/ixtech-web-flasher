@@ -147,6 +147,17 @@ describe("App Shell Platform Matrix, Navigation & PWA Prompt", () => {
     const statusBtn = screen.getByRole("button", { name: /Browser Ready/i });
     expect(statusBtn).toBeTruthy();
 
+    // Verify Embedded Mode vs. Hosted Mode badge & interactive comparison tooltip
+    const embeddedModePill = screen.getByRole("button", { name: /Embedded Mode/i });
+    expect(embeddedModePill).toBeTruthy();
+    await user.click(embeddedModePill);
+    const tooltip = screen.getByRole("tooltip");
+    expect(tooltip.textContent).toContain("Embedded vs. Hosted Mode");
+    expect(tooltip.textContent).toContain("standalone on the miner");
+    expect(tooltip.textContent).toContain("mujina-minerd");
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("tooltip")).toBeNull();
+
     const shell = container.querySelector(".app-shell") as HTMLElement;
     expect(shell).toBeTruthy();
     expect(shell.dataset.theme).toBe("nerdqx");
@@ -160,7 +171,7 @@ describe("App Shell Platform Matrix, Navigation & PWA Prompt", () => {
       {
         tabName: /Bitaxe \/ NerdQAxe\+\+/i,
         theme: "bitaxe",
-        deckTitle: "USB Pass-Through Flash",
+        deckTitle: "Hosted Mode Flash",
       },
       {
         tabName: /Nano 3S Flash/i,

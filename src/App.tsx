@@ -245,7 +245,7 @@ export default function App() {
               </div>
               <div className="hw-tab-body">
                 <div className="hw-tab-title">NerdQX</div>
-                <div className="hw-tab-sub">Standalone • USB-C</div>
+                <div className="hw-tab-sub">Embedded Mode • USB-C</div>
               </div>
             </button>
 
@@ -266,7 +266,7 @@ export default function App() {
               </div>
               <div className="hw-tab-body">
                 <div className="hw-tab-title">Bitaxe / NerdQAxe++</div>
-                <div className="hw-tab-sub">Pass-Through • USB-C</div>
+                <div className="hw-tab-sub">Hosted Mode • USB-C</div>
               </div>
             </button>
 
@@ -287,7 +287,7 @@ export default function App() {
               </div>
               <div className="hw-tab-body">
                 <div className="hw-tab-title">Nano 3S Flash</div>
-                <div className="hw-tab-sub">Firmware • WebUSB</div>
+                <div className="hw-tab-sub">Embedded Mode • WebUSB</div>
               </div>
             </button>
 
@@ -308,7 +308,7 @@ export default function App() {
               </div>
               <div className="hw-tab-body">
                 <div className="hw-tab-title">Nano 3S Wi-Fi</div>
-                <div className="hw-tab-sub">Setup • Bluetooth</div>
+                <div className="hw-tab-sub">Embedded Wi-Fi • BLE</div>
               </div>
             </button>
           </nav>

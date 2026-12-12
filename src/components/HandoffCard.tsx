@@ -86,11 +86,11 @@ export function HandoffCard({
           <Terminal size={17} aria-hidden="true" />
           <div>
             <div style={{ fontWeight: 700, fontSize: "14px" }}>
-              {title ?? "USB Passthrough Firmware Ready — Start Host Daemon"}
+              {title ?? "Hosted Mode Firmware Ready — Start mujina-minerd"}
             </div>
             <div style={{ fontSize: "12.5px", opacity: 0.9 }}>
               {subtitle ??
-                "Connect this board to your host running mujina-minerd to begin hashing."}
+                "Keep this USB hashboard plugged into your host running mujina-minerd to begin hashing."}
             </div>
           </div>
         </div>

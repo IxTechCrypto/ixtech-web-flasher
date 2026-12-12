@@ -338,7 +338,8 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
   return (
     <CommandDeck
       title={role === "mujina" ? "Flash Avalon Nano 3S" : "Restore Canaan Stock"}
-      subtitle="Verify all 11 SPI NAND partitions locally and flash over unbrickable K230 WebUSB."
+      subtitle="Install Embedded Mode Mujina firmware across all 11 SPI NAND partitions over K230 WebUSB."
+      operatingMode="embedded"
       boardName="Avalon Nano 3S"
       status={hwStatus}
       statusLabel={statusLabel}

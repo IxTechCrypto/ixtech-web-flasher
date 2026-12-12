@@ -175,7 +175,8 @@ export function Nano3sBlePanel() {
   return (
     <CommandDeck
       title="Nano 3S Bluetooth Wi-Fi"
-      subtitle="Connect a Stock Canaan or Mujina Avalon Nano 3S to your 2.4 GHz Wi-Fi without an app."
+      subtitle="Connect an Embedded Mode Mujina or Stock Canaan Nano 3S to 2.4 GHz Wi-Fi without a mobile app."
+      operatingMode="embedded"
       boardName="Nano 3S BLE"
       status={hwStatus}
       statusLabel={statusLabel}

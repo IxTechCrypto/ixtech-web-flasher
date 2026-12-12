@@ -14,10 +14,12 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { redactSerialInput, SerialMonitorSession } from "../lib/esp32/serialMonitor";
 import { ChamferBorder } from "./ChamferBorder";
 import type { HardwareStatus } from "./HardwareArt";
+import { ModeInfoBadge, type DeviceOperatingMode } from "./ModeInfoBadge";
 
 export interface CommandDeckProps {
   title: string;
   subtitle: string;
+  operatingMode?: DeviceOperatingMode;
   boardName: string;
   status: HardwareStatus;
   statusLabel: string;
@@ -44,6 +46,7 @@ const MAX_UART_LINES = 500;
 export function CommandDeck({
   title,
   subtitle,
+  operatingMode,
   boardName,
   status,
   statusLabel,
@@ -251,7 +254,10 @@ export function CommandDeck({
         {/* Right Guided Provisioning Flow */}
         <div className="deck-flow">
           <header className="deck-flow-head">
-            <h2 className="deck-title">{title}</h2>
+            <div className="deck-title-row">
+              <h2 className="deck-title">{title}</h2>
+              {operatingMode && <ModeInfoBadge mode={operatingMode} />}
+            </div>
             <p className="deck-subtitle">{subtitle}</p>
           </header>
 

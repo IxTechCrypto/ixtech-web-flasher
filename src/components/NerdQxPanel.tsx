@@ -598,7 +598,8 @@ export function NerdQxPanel() {
   return (
     <CommandDeck
       title="Flash NerdQX"
-      subtitle="Install standalone Mujina firmware over USB-C — no host daemon PC required."
+      subtitle="Install Embedded Mode Mujina firmware over USB-C — mines standalone over Wi-Fi with no host PC."
+      operatingMode="embedded"
       boardName="NerdQX"
       status={hwStatus}
       statusLabel={statusLabel}
