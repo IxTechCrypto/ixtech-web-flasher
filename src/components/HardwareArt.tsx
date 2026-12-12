@@ -115,22 +115,6 @@ export function Nano3sSvg({ size = 128, status = "idle" }: ArtProps) {
         strokeWidth="1.2"
       />
 
-      {/* Subtle tone-on-tone debossed hex emblem & wordmark on left */}
-      <g opacity="0.72" stroke="#334155" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round">
-        <polygon points="38,49.5 44.5,53.2 44.5,60.8 38,64.5 31.5,60.8 31.5,53.2" fill="#090e1a" />
-        <path d="M38 49.5v4.2M44.5 60.8l-3.6-2.1M31.5 60.8l3.6-2.1" />
-        {!isThumb && (
-          <g stroke="#293548" strokeWidth="1.8">
-            <path d="M54 54.5a3.5 3.5 0 1 0 0 5" />
-            <circle cx="61.5" cy="57" r="2.6" />
-            <path d="M64.2 54.5v5M68 59.5v-3a2.2 2.2 0 0 1 4.4 0v3" />
-            <circle cx="77" cy="57" r="2.6" />
-            <circle cx="84.5" cy="57" r="2.6" />
-            <path d="M90.5 59.5v-3a2.2 2.2 0 0 1 4.4 0v3" />
-          </g>
-        )}
-      </g>
-
       {/* Right-side recessed stadium / capsule island */}
       <rect
         x="119"
@@ -223,22 +207,6 @@ export function Nano3sBleSvg({ size = 128, status = "idle" }: ArtProps) {
         stroke="#1e293b"
         strokeWidth="1.2"
       />
-
-      {/* Subtle tone-on-tone debossed hex emblem & wordmark on left */}
-      <g opacity="0.72" stroke="#334155" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
-        <polygon points="33,50 39,53.5 39,60.5 33,64 27,60.5 27,53.5" fill="#090e1a" />
-        <path d="M33 50v4M39 60.5l-3.4-2M27 60.5l3.4-2" />
-        {!isThumb && (
-          <g stroke="#293548" strokeWidth="1.7">
-            <path d="M48 54.6a3.3 3.3 0 1 0 0 4.8" />
-            <circle cx="55" cy="57" r="2.4" />
-            <path d="M57.5 54.6v4.8M61 59.4v-2.8a2.1 2.1 0 0 1 4.2 0v2.8" />
-            <circle cx="69.5" cy="57" r="2.4" />
-            <circle cx="76.5" cy="57" r="2.4" />
-            <path d="M82 59.4v-2.8a2.1 2.1 0 0 1 4.2 0v2.8" />
-          </g>
-        )}
-      </g>
 
       {/* Right-side recessed stadium / capsule island */}
       <rect
