@@ -471,7 +471,7 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
           <div className="row-wrap" style={{ gap: 8 }}>
             {availableReleases.length > 1 && (
               <select
-                className="select"
+                className="select select-sm"
                 aria-label="Mujina Nano 3S release version"
                 value={selectedRelease?.tag ?? release.tag}
                 onChange={(e) => setSelectedTag(e.target.value)}

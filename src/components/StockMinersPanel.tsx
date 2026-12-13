@@ -438,8 +438,8 @@ export function StockMinersPanel() {
 
       {/* 2. Model + Release Version Cascade */}
       {family !== "custom" && activeModel && (
-        <div className="field-row" style={{ gap: 10 }}>
-          <div style={{ flex: 1.2, minWidth: 180 }}>
+        <div className="field-row">
+          <div className="field">
             <label className="field-label" htmlFor="stock-model-select">
               Miner Model
             </label>
@@ -462,7 +462,7 @@ export function StockMinersPanel() {
             </select>
           </div>
 
-          <div style={{ flex: 1, minWidth: 150 }}>
+          <div className="field">
             <label className="field-label" htmlFor="stock-version-select">
               Release {releasesLoading ? "(Loading...)" : ""}
             </label>
