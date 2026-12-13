@@ -32,7 +32,10 @@ describe("StockMinersPanel", () => {
 
     render(<StockMinersPanel />);
 
-    expect(screen.getByRole("button", { name: "Bitaxe" })).toBeTruthy();
+    const detectBtn = screen.getByRole("button", { name: /Connect & Auto-Detect/i });
+    const bitaxeBtn = screen.getByRole("button", { name: "Bitaxe" });
+    expect(detectBtn.compareDocumentPosition(bitaxeBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
     expect(screen.getByRole("button", { name: "Nerd*axe" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "BitForge" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "NerdNOS" })).toBeTruthy();

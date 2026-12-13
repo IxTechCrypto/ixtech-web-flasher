@@ -6,7 +6,6 @@ import {
   Radar,
   ShieldAlert,
   ShieldCheck,
-  Usb,
   Zap,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -416,7 +415,34 @@ export function StockMinersPanel() {
       onMonitorActiveChange={setMonitorActive}
       onDetectedIp={setDetectedIp}
     >
-      {/* 1. Family Segmented Control */}
+      {/* 1. Optional Step 1: Connect & Auto-Detect Board */}
+      <div className="provenance-strip">
+        <div className="row-wrap" style={{ justifyContent: "space-between", gap: 8 }}>
+          <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+            {detectedBoardLabel ? (
+              <span style={{ color: "var(--green-bright)" }}>
+                <strong>Detected:</strong> {detectedBoardLabel}
+                {detectedChip ? ` (${detectedChip})` : ""}
+              </span>
+            ) : (
+              <span>
+                <strong style={{ color: "var(--text)" }}>Step 1 (Optional):</strong> Plug in USB-C to auto-detect your board, or choose manually below.
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            className={`btn btn-sm ${detectedBoardLabel ? "" : "btn-accent"}`}
+            onClick={() => void handleDetectBoard()}
+            disabled={isBusy}
+          >
+            <Radar size={13} />
+            {detectedBoardLabel ? "Re-detect" : "Connect & Auto-Detect"}
+          </button>
+        </div>
+      </div>
+
+      {/* 2. Family Segmented Control */}
       <div className="segmented" role="group" aria-label="Stock miner family">
         {STOCK_FAMILIES.map((fam) => (
           <button
@@ -607,45 +633,20 @@ export function StockMinersPanel() {
         </div>
       )}
 
-      {/* 6. Action Row */}
-      <div className="row-wrap" style={{ gap: 10 }}>
-        <button
-          type="button"
-          className="btn"
-          onClick={() => void handleDetectBoard()}
-          disabled={isBusy}
-        >
-          <Radar size={15} />
-          {port ? "Detect Board" : "Connect & Detect Board"}
-        </button>
-
-        <button
-          type="button"
-          className="btn btn-accent btn-hero"
-          style={{ flex: 1 }}
-          onClick={() => void handleFlash()}
-          disabled={
-            isBusy ||
-            !binFile ||
-            (family === "custom" && customValidation ? !customValidation.valid : false)
-          }
-        >
-          <Zap size={16} />
-          {port ? "Flash Stock Firmware" : "Connect USB-C & Flash"}
-        </button>
-      </div>
-
-      {!port && (
-        <button
-          type="button"
-          className="btn btn-sm"
-          style={{ alignSelf: "flex-start" }}
-          onClick={() => void connectPort()}
-          disabled={isBusy}
-        >
-          <Usb size={13} /> Select COM Port Only
-        </button>
-      )}
+      {/* 6. Single Hero Action CTA */}
+      <button
+        type="button"
+        className="btn btn-accent btn-hero"
+        onClick={() => void handleFlash()}
+        disabled={
+          isBusy ||
+          !binFile ||
+          (family === "custom" && customValidation ? !customValidation.valid : false)
+        }
+      >
+        <Zap size={16} />
+        {port ? "Flash Stock Firmware" : "Connect USB-C & Flash"}
+      </button>
 
       {flashDone && (
         <HandoffCard
