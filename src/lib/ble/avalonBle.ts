@@ -12,6 +12,7 @@ export interface WifiNetwork {
 export interface BleStatusPayload {
   conn_state: number;
   ip?: string;
+  ssid?: string;
 }
 
 export function toHex(str: string): string {
@@ -88,7 +89,11 @@ export function parseBleStatusJson(raw: string): BleStatusPayload | null {
   try {
     const parsed = JSON.parse(clean) as Partial<BleStatusPayload>;
     if (typeof parsed.conn_state !== "number") return null;
-    return { conn_state: parsed.conn_state, ip: parsed.ip };
+    return {
+      conn_state: parsed.conn_state,
+      ip: parsed.ip,
+      ssid: typeof parsed.ssid === "string" ? parsed.ssid : undefined,
+    };
   } catch {
     return null;
   }

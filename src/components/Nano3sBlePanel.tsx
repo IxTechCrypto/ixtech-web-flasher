@@ -107,12 +107,23 @@ export function Nano3sBlePanel() {
     try {
       const cmd = buildSetSsidCommand(cleanSsid, password, auth);
       await clientRef.current.writeCommand(cmd, appendLog);
-      appendLog(`Credentials sent for "${cleanSsid}". Polling DHCP lease...`, "success");
+      appendLog(`Credentials sent for "${cleanSsid}". Waiting for miner to apply...`, "success");
+
+      // Give stock/Mujina wpa_supplicant time to clear any prior conn_state=3 before polling
+      await new Promise((r) => setTimeout(r, 2000));
+
+      let sawConnecting = false;
+      let staleFailCount = 0;
+      let loggedStaleSsid = false;
 
       for (let attempt = 1; attempt <= 35; attempt++) {
         if (!clientRef.current.isConnected) break;
         const st = await clientRef.current.readStatus();
         if (st) {
+          if (st.conn_state === 0 || st.conn_state === 1) {
+            sawConnecting = true;
+            staleFailCount = 0;
+          }
           if (st.conn_state === 2 && st.ip && st.ip !== "0.0.0.0") {
             setAssignedIp(st.ip);
             setStatusDetail(null);
@@ -120,9 +131,18 @@ export function Nano3sBlePanel() {
             return;
           }
           if (st.conn_state === 3) {
-            setStatusDetail("Connection rejected by router — double-check your Wi-Fi password.");
-            appendLog("Miner reported conn_state=3 (Failed)", "error");
-            return;
+            if (st.ssid && st.ssid !== cleanSsid) {
+              if (!loggedStaleSsid) {
+                loggedStaleSsid = true;
+                appendLog(`Ignoring stale conn_state=3 from previous SSID "${st.ssid}"...`, "info");
+              }
+            } else if (sawConnecting || (attempt >= 6 && ++staleFailCount >= 2)) {
+              setStatusDetail(
+                "Connection rejected by router — double-check your 2.4 GHz Wi-Fi password and security type (5 GHz / WPA3-only networks are not supported)."
+              );
+              appendLog("Miner reported conn_state=3 (Failed)", "error");
+              return;
+            }
           }
           setStatusDetail(`Joining "${cleanSsid}" (${(attempt * 1.5).toFixed(0)}s)...`);
         }
@@ -261,7 +281,7 @@ export function Nano3sBlePanel() {
                   className={`btn btn-sm ${ssid === net.ssid ? "btn-accent" : ""}`}
                   onClick={() => {
                     setSsid(net.ssid);
-                    setAuth(net.auth === 1 ? 1 : 7);
+                    setAuth(net.auth);
                   }}
                 >
                   {net.ssid} ({net.rssi} dBm)
@@ -329,7 +349,15 @@ export function Nano3sBlePanel() {
                 className="text-link-btn"
                 onClick={() => setShowAuthSelect(true)}
               >
-                Security: {auth === 1 ? "Open Network" : auth === 5 ? "WPA-PSK" : "WPA2-PSK"} (change)
+                Security:{" "}
+                {auth === 1
+                  ? "Open Network"
+                  : auth === 5
+                  ? "WPA-PSK"
+                  : auth === 7
+                  ? "WPA2-PSK"
+                  : `Auth ${auth}`}{" "}
+                (change)
               </button>
             </div>
           )}

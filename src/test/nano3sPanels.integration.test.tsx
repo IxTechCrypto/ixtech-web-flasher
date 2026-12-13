@@ -768,10 +768,15 @@ describe("Nano 3S Flash & BLE Full Integration Suite", () => {
     const secretPw = "MyUltraSecretWifi!";
     fireEvent.change(pwInput, { target: { value: secretPw } });
 
-    setStatusResponses(['{"conn_state":2,"ip":"192.168.4.60"}\0']);
+    // Stale conn_state=3 before conn_state=1 should NOT false-abort; it should wait and succeed
+    setStatusResponses([
+      '{"conn_state":3}\0',
+      '{"conn_state":1}\0',
+      '{"conn_state":2,"ip":"192.168.4.60"}\0',
+    ]);
     fireEvent.click(screen.getByRole("button", { name: /Connect Miner to Wi-Fi/i }));
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(2000);
+      await vi.advanceTimersByTimeAsync(7500);
     });
 
     const expectedCmd = `setssid,${toHex("Lab24G")},${toHex(secretPw)},6e6f6e65,7$$$$`;
@@ -793,14 +798,14 @@ describe("Nano 3S Flash & BLE Full Integration Suite", () => {
     expect(logBox.textContent).not.toContain(secretPw);
     expect(logBox.textContent).not.toContain(toHex(secretPw));
 
-    // Test conn_state: 3 (router rejected password)
-    setStatusResponses(['{"conn_state":3}\0']);
+    // Test real conn_state: 1 -> conn_state: 3 (router rejected password)
+    setStatusResponses(['{"conn_state":1}\0', '{"conn_state":3}\0']);
     fireEvent.click(screen.getByRole("button", { name: /Connect Miner to Wi-Fi/i }));
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(2000);
+      await vi.advanceTimersByTimeAsync(5500);
     });
     expect(
-      screen.getByText(/Connection rejected by router — double-check your Wi-Fi password\./i)
+      screen.getByText(/Connection rejected by router — double-check your 2\.4 GHz Wi-Fi password/i)
     ).toBeTruthy();
 
     // Test BLE GATT error -> DiagnosticCard

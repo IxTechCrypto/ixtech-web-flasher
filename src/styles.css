@@ -868,6 +868,9 @@ input[type="checkbox"]:disabled {
 
 /* Alerts & Progress */
 .alert {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
   border-radius: var(--radius-md);
   padding: 12px 14px;
   font-size: 13px;
