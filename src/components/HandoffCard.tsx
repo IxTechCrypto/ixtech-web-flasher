@@ -216,6 +216,26 @@ export function HandoffCard({
             </button>
           )}
         </div>
+
+        <div className="handoff-eco">
+          Powered by{" "}
+          <a
+            href="https://ixtech.xyz/?utm_source=flasher&utm_medium=handoff"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            IxTech
+          </a>{" "}
+          • Mine on{" "}
+          <a
+            href="https://ixtech-pool.xyz/?utm_source=flasher&utm_medium=handoff"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Ix Tech Pool
+          </a>{" "}
+          • Track &amp; tune with Nexus Miner App
+        </div>
       </div>
 
       {qrSvg && (

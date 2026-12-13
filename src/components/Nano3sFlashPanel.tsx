@@ -686,6 +686,25 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
               Set Up Wi-Fi via Bluetooth →
             </button>
           </div>
+          <div className="handoff-eco">
+            Powered by{" "}
+            <a
+              href="https://ixtech.xyz/?utm_source=flasher&utm_medium=nano3s_done"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              IxTech
+            </a>{" "}
+            • Mine on{" "}
+            <a
+              href="https://ixtech-pool.xyz/?utm_source=flasher&utm_medium=nano3s_done"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Ix Tech Pool
+            </a>{" "}
+            • Hardware &amp; Nexus App at ixtech.xyz
+          </div>
         </div>
       )}
     </CommandDeck>

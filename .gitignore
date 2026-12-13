@@ -1,7 +1,6 @@
 node_modules/
 dist/
 dist-bins/
-public/firmware/*.bin
 public/firmware/*.kdimg
 *.local
 .DS_Store

@@ -1,6 +1,12 @@
-# Mujina Web Flasher
+# Mujina Web Flasher by IxTech
 
-> Zero-install, offline-capable WebUSB, WebSerial & Web Bluetooth provisioning tool for the Mujina open-source Bitcoin ASIC ecosystem and stock open-source miners — hosted statically on GitHub Pages with "Don't Trust, Verify" upstream GitHub SHA-256 verification.
+> Official IxTech zero-install, offline-capable WebUSB, WebSerial & Web Bluetooth provisioning tool for the Mujina open-source Bitcoin ASIC ecosystem and stock open-source miners — hosted statically on GitHub Pages with "Don't Trust, Verify" upstream GitHub SHA-256 verification.
+
+## Guides & Ecosystem
+
+- [Official Nano 3S Mujina Guide](./guides/nano-3s-mujina.html): Step-by-step Avalon Nano 3S USB boot mode, 256 MiB factory backup, SHA-256 verification, and BLE Wi-Fi setup.
+- [IxTech](https://ixtech.xyz): Official hardware, support, and Nexus Miner App.
+- [Ix Tech Pool](https://ixtech-pool.xyz): Stratum V1 (`ixtech-pool.xyz:3456`) and Stratum V2 (`ixtech-pool.xyz:3457`) mining pool.
 
 ## 5-Tab Hardware Architecture
 

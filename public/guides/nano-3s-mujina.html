@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Official IxTech Guide: How to Flash Mujina on Avalon Nano 3S</title>
+    <meta
+      name="description"
+      content="Official IxTech step-by-step guide to flashing Mujina firmware on the Canaan Avalon Nano 3S directly in Chrome or Edge using WebUSB, with optional 256 MiB factory backup and Web Bluetooth Wi-Fi setup."
+    />
+    <link rel="icon" type="image/svg+xml" href="../icons/icon.svg" />
+    <style>
+      :root {
+        --bg: #05070c;
+        --surface: #0b1220;
+        --border: rgba(148, 163, 184, 0.2);
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --accent: #00ff88;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        line-height: 1.6;
+        padding: 32px 18px 64px;
+      }
+      main {
+        max-width: 780px;
+        margin: 0 auto;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 28px 26px;
+      }
+      .eyebrow {
+        font-family: ui-monospace, Consolas, monospace;
+        font-size: 12px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
+      h1 { margin: 8px 0 12px; font-size: 28px; line-height: 1.2; }
+      h2 { margin: 26px 0 10px; font-size: 19px; color: #ffffff; }
+      p, li { color: var(--muted); font-size: 15px; }
+      strong { color: var(--text); }
+      .cta {
+        display: inline-block;
+        margin-top: 12px;
+        padding: 10px 18px;
+        border-radius: 8px;
+        background: var(--accent);
+        color: #05070c;
+        font-weight: 700;
+        text-decoration: none;
+      }
+      .links {
+        margin-top: 28px;
+        padding-top: 16px;
+        border-top: 1px solid var(--border);
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .links a { color: var(--accent); text-decoration: none; }
+      .links a:hover { text-decoration: underline; }
+    </style>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "HowTo",
+        "name": "How to Flash Mujina on an Avalon Nano 3S",
+        "description": "Official IxTech guide to flashing Mujina firmware on the Canaan Avalon Nano 3S via WebUSB and provisioning Wi-Fi over Web Bluetooth.",
+        "step": [
+          { "@type": "HowToStep", "name": "Enter USB Boot Mode", "text": "Power off the Nano 3S, remove the Wi-Fi dongle, plug a USB-A to USB-A data cable into the dongle port, and hold the recessed pinhole button while plugging in 28V power." },
+          { "@type": "HowToStep", "name": "Optional 256 MiB Factory Backup", "text": "Click Backup Factory NAND (256 MiB, Optional) to save a verified copy of your Canaan stock SPI NAND before flashing." },
+          { "@type": "HowToStep", "name": "Verify & Flash Mujina .kdimg", "text": "Download the official .kdimg from IxTechCrypto/mujina, drop it into the flasher for local SHA-256 verification, and click Connect Nano 3S & Flash." },
+          { "@type": "HowToStep", "name": "Set Up Wi-Fi via Bluetooth", "text": "Unplug power and the USB-A cable, re-insert the Wi-Fi dongle, power on, and open the Nano 3S Wi-Fi tab to configure Wi-Fi over Web Bluetooth." }
+        ]
+      }
+    </script>
+  </head>
+  <body>
+    <main>
+      <div class="eyebrow">Official IxTech Guide // ixtech.xyz</div>
+      <h1>How to Flash Mujina on an Avalon Nano 3S</h1>
+      <p>
+        Flash <strong>Mujina</strong> directly from desktop Chrome, Edge, or Brave (or Android Chrome over USB-OTG) with zero desktop software required — using Kendryte's v2 K230 loader, local SHA-256 verification against
+        <strong>IxTechCrypto/mujina</strong>, and built-in Web Bluetooth Wi-Fi setup.
+      </p>
+      <a class="cta" href="../">Open Mujina Web Flasher →</a>
+
+      <h2>What You Need</h2>
+      <ul>
+        <li>Canaan <strong>Avalon Nano 3S</strong> + 28V power supply</li>
+        <li><strong>USB-A to USB-A</strong> data cable (plugged into the Wi-Fi dongle port)</li>
+        <li>Included reset pin or straightened paper clip for the recessed boot pinhole</li>
+        <li><em>Windows only (one-time):</em> Bind <strong>WinUSB</strong> to <code style="color:#00ff88">K230 USB Boot Device (29f1:0230)</code> using Zadig</li>
+      </ul>
+
+      <h2>Step-by-Step Instructions</h2>
+      <ol>
+        <li><strong>Enter USB Boot Mode:</strong> Power off the Nano 3S, remove the Wi-Fi dongle, plug the USB-A data cable into that port, and hold the recessed pinhole button while plugging in 28V power.</li>
+        <li><strong>Optional 256 MiB Factory Backup:</strong> Click <em>Backup Factory NAND (256 MiB, Optional)</em> if you want a verified copy of your original Canaan firmware before switching.</li>
+        <li><strong>Don't Trust, Verify:</strong> Download the latest <code style="color:#00ff88">.kdimg</code> directly from <a href="https://github.com/IxTechCrypto/mujina/releases" target="_blank" rel="noopener noreferrer" style="color:#00ff88">IxTechCrypto/mujina</a> and drop it into the flasher — your browser verifies CRC32 and per-partition SHA-256 locally, and verifies every written partition on SPI NAND.</li>
+        <li><strong>Swap &amp; Set Up Wi-Fi via Bluetooth:</strong> Unplug 28V power and the USB-A cable, re-insert the Wi-Fi dongle, power back on, and use the <strong>Nano 3S Wi-Fi</strong> tab to configure Wi-Fi over Web Bluetooth.</li>
+      </ol>
+
+      <div class="links">
+        Built by <a href="https://ixtech.xyz/?utm_source=flasher&utm_medium=guide" target="_blank" rel="noopener noreferrer">IxTech (ixtech.xyz)</a> •
+        Mine on <a href="https://ixtech-pool.xyz/?utm_source=flasher&utm_medium=guide" target="_blank" rel="noopener noreferrer">Ix Tech Pool (SV1/SV2)</a> •
+        <a href="../">Back to Web Flasher</a>
+      </div>
+    </main>
+  </body>
+</html>

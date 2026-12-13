@@ -94,17 +94,49 @@ export default function App() {
       <div className="visor-scene">
         <div className="app-container">
           <header className="topbar">
-            <div className="brand">
+            <a
+              className="brand"
+              href="https://ixtech.xyz/?utm_source=flasher&utm_medium=brand"
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{ textDecoration: "none", color: "inherit" }}
+            >
               <div className="brand-mark">
                 <MujinaEmblem size={24} />
               </div>
               <div>
-                <div className="brand-eyebrow">IxTech // Silicon Provisioning</div>
+                <div className="brand-eyebrow">Official IxTech Flasher // ixtech.xyz</div>
                 <h1 className="brand-title">Mujina Web Flasher</h1>
               </div>
-            </div>
+            </a>
 
             <div className="topbar-actions">
+              <nav className="topbar-links" aria-label="IxTech ecosystem">
+                <a
+                  className="topbar-link"
+                  href="https://ixtech.xyz/?utm_source=flasher&utm_medium=topbar"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  IxTech Shop
+                </a>
+                <a
+                  className="topbar-link"
+                  href="https://ixtech-pool.xyz/?utm_source=flasher&utm_medium=topbar"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Ix Tech Pool
+                </a>
+                <a
+                  className="topbar-link"
+                  href="https://github.com/IxTechCrypto/mujina"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  GitHub
+                </a>
+              </nav>
               {canInstall && !pwaStatus.isInstalledPwa && (
                 <button
                   type="button"
@@ -348,7 +380,32 @@ export default function App() {
 
           <footer className="footer">
             <CheckCircle2 size={12} style={{ verticalAlign: "middle", marginRight: 6 }} />
-            Don&apos;t Trust, Verify • Runs 100% locally on GitHub Pages • Direct upstream GitHub SHA-256 verification
+            Built by{" "}
+            <a
+              href="https://ixtech.xyz/?utm_source=flasher&utm_medium=footer"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              IxTech
+            </a>{" "}
+            •{" "}
+            <a
+              href="https://ixtech-pool.xyz/?utm_source=flasher&utm_medium=footer"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Ix Tech Pool
+            </a>{" "}
+            •{" "}
+            <a href="./guides/nano-3s-mujina.html">Nano 3S Guide</a> •{" "}
+            <a
+              href="https://github.com/IxTechCrypto/mujina"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Source
+            </a>{" "}
+            • Don&apos;t Trust, Verify (100% Local)
           </footer>
         </div>
       </div>
