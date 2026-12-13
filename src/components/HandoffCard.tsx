@@ -224,7 +224,7 @@ export function HandoffCard({
             target="_blank"
             rel="noopener noreferrer"
           >
-            Ix Tech Pool
+            IxTech Pool
           </a>
         </div>
       </div>

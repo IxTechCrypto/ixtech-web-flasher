@@ -655,8 +655,9 @@ describe("Nano 3S Flash & BLE Full Integration Suite", () => {
     await waitFor(() => {
       expect(screen.getByText(/Restore Canaan Stock/i)).toBeTruthy();
     });
-    const kaLink = screen.getByRole("link", { name: /Get Canaan Stock \(KA-01199\)/i }) as HTMLAnchorElement;
-    expect(kaLink.href).toContain("support.canaan.io/en-us/knowledgebase/article/KA-01199");
+    expect(screen.getByRole("button", { name: /1-Click Load Stock \(34 MB\)/i })).toBeTruthy();
+    const dlLink = screen.getByRole("link", { name: /Download \.kdimg/i }) as HTMLAnchorElement;
+    expect(dlLink.href).toContain("Avalon_Nano3s_04c84d3_stock.kdimg");
     fireEvent.click(screen.getByRole("button", { name: /Remove selected file/i }));
     const stockInput = container.querySelector('input[type="file"]') as HTMLInputElement;
     expect(stockInput.accept).toBe(".kdimg,.bin");

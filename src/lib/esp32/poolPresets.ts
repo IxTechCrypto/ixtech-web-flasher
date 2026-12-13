@@ -11,10 +11,10 @@ export interface PoolPreset {
 }
 
 export const POOL_PRESETS: PoolPreset[] = [
-  { id: "ixtech-sv1", name: "Ix Tech Pool (SV1)", host: "ixtech-pool.xyz", port: 3456, protocol: "sv1" },
+  { id: "ixtech-sv1", name: "IxTech Pool (SV1)", host: "ixtech-pool.xyz", port: 3456, protocol: "sv1" },
   {
     id: "ixtech-sv2",
-    name: "Ix Tech Pool (SV2)",
+    name: "IxTech Pool (SV2)",
     host: "ixtech-pool.xyz",
     port: 3457,
     protocol: "sv2",

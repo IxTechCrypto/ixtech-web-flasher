@@ -126,7 +126,7 @@ export default function App() {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Ix Tech Pool
+                  IxTech Pool
                 </a>
                 <a
                   className="topbar-link"
@@ -394,7 +394,7 @@ export default function App() {
               target="_blank"
               rel="noopener noreferrer"
             >
-              Ix Tech Pool
+              IxTech Pool
             </a>{" "}
             •{" "}
             <a href="./guides/nano-3s-mujina.html">Nano 3S Guide</a> •{" "}

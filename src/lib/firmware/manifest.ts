@@ -299,9 +299,10 @@ export const DEFAULT_FIRMWARE_MANIFEST: FirmwareManifest = {
         "Verified Canaan Avalon Nano 3S stock firmware (Avalon_Nano3s 04c84d3).",
       url: "./firmware/Avalon_Nano3s_04c84d3_stock.kdimg",
       fallbackReleaseUrl:
-        "https://support.canaan.io/en-us/knowledgebase/article/KA-01199",
+        "https://github.com/Canaan-Creative/Avalon_Nano3s",
       sha256:
         "a5c1e591853b49552b70cdd77030faee8a8c520fcfd7e0537b138ef58b349027",
+      sizeBytes: 35885056,
     },
   ],
 };

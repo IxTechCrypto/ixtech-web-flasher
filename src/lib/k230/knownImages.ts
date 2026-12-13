@@ -7,7 +7,7 @@ export interface KnownImageEntry {
 }
 
 export const CANAAN_STOCK_RECOVERY_URL =
-  "https://support.canaan.io/en-us/knowledgebase/article/KA-01199";
+  "https://github.com/Canaan-Creative/Avalon_Nano3s";
 export const CANAAN_STOCK_04C84D3_SHA256 =
   "a5c1e591853b49552b70cdd77030faee8a8c520fcfd7e0537b138ef58b349027";
 
@@ -21,7 +21,7 @@ export const KNOWN_IMAGES: KnownImageEntry[] = [
     role: "stock",
   },
   {
-    sha256: "239e25285ab516f5f8a2a009f2f8e2d53b0f2a78b51710e195be5d6f05879399",
+    sha256: "dff2bcf935ff8cad7d20be80f449921aff5f8e8f0d7c7febbb286892210a4dff",
     label: "nano-mujina v5.3.1 (IxTech)",
     role: "mujina",
   },

@@ -2,5 +2,6 @@ node_modules/
 dist/
 dist-bins/
 public/firmware/*.kdimg
+!public/firmware/Avalon_Nano3s_04c84d3_stock.kdimg
 *.local
 .DS_Store

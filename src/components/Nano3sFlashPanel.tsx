@@ -219,7 +219,7 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
           message:
             role === "mujina"
               ? `Direct cloud mirror not configured (${err.reason}). Download ${release.tag} .kdimg below and drop it into the box.`
-              : `Canaan Stock (04c84d3) is not hosted on this mirror (${err.reason}). Download from Canaan (KA-01199) or drop your 256 MiB .bin backup below.`,
+              : `Canaan Stock (04c84d3) mirror unavailable (${err.reason}). See Canaan-Creative/Avalon_Nano3s or drop your 256 MiB .bin backup below.`,
           fallbackUrl,
           expectedSha256: activeCloudEntry.sha256,
         });
@@ -581,15 +581,25 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
         )}
 
         {role === "stock" && (
-          <a
-            className="btn btn-sm"
-            href={CANAAN_STOCK_RECOVERY_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <ExternalLink size={14} />
-            Get Canaan Stock (KA-01199)
-          </a>
+          <div className="row-wrap" style={{ gap: 8 }}>
+            <button
+              type="button"
+              className="btn btn-sm btn-accent"
+              onClick={() => void fetchCloudKdimg()}
+              disabled={cloudLoading || isBusy}
+            >
+              <CloudDownload size={14} />
+              {cloudLoading ? `Loading (${cloudPct}%)...` : "1-Click Load Stock (34 MB)"}
+            </button>
+            <a
+              className="btn btn-sm"
+              href="./firmware/Avalon_Nano3s_04c84d3_stock.kdimg"
+              download="Avalon_Nano3s_04c84d3_stock.kdimg"
+            >
+              <Download size={14} />
+              Download .kdimg
+            </a>
+          </div>
         )}
       </div>
 
@@ -826,7 +836,7 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
               target="_blank"
               rel="noopener noreferrer"
             >
-              Ix Tech Pool
+              IxTech Pool
             </a>{" "}
             • Hardware &amp; support at ixtech.xyz
           </div>
