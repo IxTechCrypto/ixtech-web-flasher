@@ -48,15 +48,7 @@ export function HandoffCard({
     return "";
   }, [ip, softApUrl]);
 
-  const resolvedNexusLink = useMemo(() => {
-    if (nexusDeepLink) {
-      return nexusDeepLink;
-    }
-    if (ip) {
-      return `nexus://add-miner?ip=${encodeURIComponent(ip)}`;
-    }
-    return "";
-  }, [ip, nexusDeepLink]);
+  const resolvedNexusLink = nexusDeepLink ?? "";
 
   const qrSvg = useMemo(() => {
     if (mode !== "network" || !primaryUrl) {
@@ -160,7 +152,7 @@ export function HandoffCard({
           </div>
           <div style={{ fontSize: "12.5px", opacity: 0.9, marginTop: "2px" }}>
             {subtitle ??
-              "Scan the QR code with your phone camera or Nexus app, or open the dashboard directly."}
+              "Scan the QR code with your phone camera or open the dashboard directly."}
           </div>
         </div>
 
@@ -233,8 +225,7 @@ export function HandoffCard({
             rel="noopener noreferrer"
           >
             Ix Tech Pool
-          </a>{" "}
-          • Track &amp; tune with Nexus Miner App
+          </a>
         </div>
       </div>
 

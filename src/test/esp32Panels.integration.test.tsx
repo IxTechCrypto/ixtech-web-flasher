@@ -672,8 +672,7 @@ describe("ESP32 Panels Full End-to-End Integration Suite", () => {
     serialHandle.pushUartText("I (4200) wifi: sta ip: 192.168.4.88, mask: 255.255.255.0\r\n");
 
     expect(await screen.findByText(/NerdQX Online • 192\.168\.4\.88/i)).toBeTruthy();
-    const nexusLink = container.querySelector('a[href="nexus://add-miner?ip=192.168.4.88"]');
-    expect(nexusLink).toBeTruthy();
+    expect(container.querySelector('svg[aria-label*="192.168.4.88"]')).toBeTruthy();
   });
 
   it("7. Bitaxe / NerdQAxe++ — Board Switcher, 3s UART BM1370 Safety Gate, Bundled/Stock, & Busy Port DiagnosticCard", async () => {

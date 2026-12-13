@@ -703,7 +703,7 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
             >
               Ix Tech Pool
             </a>{" "}
-            • Hardware &amp; Nexus App at ixtech.xyz
+            • Hardware &amp; support at ixtech.xyz
           </div>
         </div>
       )}

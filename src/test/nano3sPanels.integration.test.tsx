@@ -767,8 +767,7 @@ describe("Nano 3S Flash & BLE Full Integration Suite", () => {
     expect(primaryLink.href).toContain("http://192.168.4.60");
     const stockLink = screen.getByRole("link", { name: /Open Stock \(:8088\)/i }) as HTMLAnchorElement;
     expect(stockLink.href).toBe("http://192.168.4.60:8088/");
-    const nexusLink = screen.getByRole("link", { name: /Open in Nexus/i }) as HTMLAnchorElement;
-    expect(nexusLink.href).toBe("nexus://add-miner?ip=192.168.4.60");
+    expect(screen.queryByRole("link", { name: /Open in Nexus/i })).toBeNull();
     expect(document.querySelector('svg[aria-label*="QR code"]')).toBeTruthy();
 
     // Open Activity Log and verify password & raw hex are redacted
