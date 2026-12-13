@@ -759,7 +759,6 @@ export function NerdQxPanel({ onOpenStock }: { onOpenStock?: () => void } = {}) 
                 if (e.target.checked) setKeepSettings(false);
               }}
               disabled={isBusy}
-              style={{ width: 17, height: 17, accentColor: "var(--accent)" }}
             />
           </label>
 
@@ -776,7 +775,6 @@ export function NerdQxPanel({ onOpenStock }: { onOpenStock?: () => void } = {}) 
                   if (e.target.checked) setSeedNvs(false);
                 }}
                 disabled={isBusy}
-                style={{ width: 17, height: 17, accentColor: "var(--accent)" }}
               />
             </label>
           )}

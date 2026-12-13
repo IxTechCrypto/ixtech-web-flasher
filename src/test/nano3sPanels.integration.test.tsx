@@ -655,7 +655,22 @@ describe("Nano 3S Flash & BLE Full Integration Suite", () => {
     await waitFor(() => {
       expect(screen.getByText(/Restore Canaan Stock/i)).toBeTruthy();
     });
+    const kaLink = screen.getByRole("link", { name: /Get Canaan Stock \(KA-01199\)/i }) as HTMLAnchorElement;
+    expect(kaLink.href).toContain("support.canaan.io/en-us/knowledgebase/article/KA-01199");
+    fireEvent.click(screen.getByRole("button", { name: /Remove selected file/i }));
+    const stockInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+    expect(stockInput.accept).toBe(".kdimg,.bin");
+
+    // Wrong-size .bin is rejected cleanly
+    const badBin = new File([new Uint8Array(1024) as BlobPart], "partial-backup.bin");
+    fireEvent.change(stockInput, { target: { files: [badBin] } });
+    await waitFor(() => {
+      expect(screen.getByText(/Expected a full 256 MiB/i)).toBeTruthy();
+    });
+
     fireEvent.click(screen.getByRole("button", { name: /Install Mujina/i }));
+    const fileInput2b = container.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(fileInput2b, { target: { files: [unverifiedFile] } });
 
     const warnCheckbox = await screen.findByRole("checkbox", { name: /Flash this \.kdimg anyway/i });
     fireEvent.click(warnCheckbox);
@@ -678,7 +693,7 @@ describe("Nano 3S Flash & BLE Full Integration Suite", () => {
       expect(screen.getByText(/doesn't match the selected "stock" action/i)).toBeTruthy();
     });
     expect(
-      (screen.getByRole("button", { name: /Connect Nano 3S & Flash/i }) as HTMLButtonElement).disabled
+      (screen.getByRole("button", { name: /Connect Nano 3S & Restore Stock/i }) as HTMLButtonElement).disabled
     ).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: /Install Mujina/i }));
     await waitFor(() => {

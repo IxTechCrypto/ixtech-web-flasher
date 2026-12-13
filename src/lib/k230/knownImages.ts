@@ -6,14 +6,24 @@ export interface KnownImageEntry {
   role: Nano3sImageRole;
 }
 
+export const CANAAN_STOCK_RECOVERY_URL =
+  "https://support.canaan.io/en-us/knowledgebase/article/KA-01199";
+export const CANAAN_STOCK_04C84D3_SHA256 =
+  "a5c1e591853b49552b70cdd77030faee8a8c520fcfd7e0537b138ef58b349027";
+
 /**
  * Verified .kdimg SHA-256 table ported from `torii/src-tauri/src/commands/nano3s.rs`.
  */
 export const KNOWN_IMAGES: KnownImageEntry[] = [
   {
-    sha256: "a5c1e591853b49552b70cdd77030faee8a8c520fcfd7e0537b138ef58b349027",
+    sha256: CANAAN_STOCK_04C84D3_SHA256,
     label: "Canaan Nano 3S stock (Avalon_Nano3s 04c84d3)",
     role: "stock",
+  },
+  {
+    sha256: "239e25285ab516f5f8a2a009f2f8e2d53b0f2a78b51710e195be5d6f05879399",
+    label: "nano-mujina v5.3.1 (IxTech)",
+    role: "mujina",
   },
   {
     sha256: "72af3d32a517191dd2fdaf35e508793090caff073a8206c7af3ec0251568a3f3",

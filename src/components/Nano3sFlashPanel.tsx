@@ -22,8 +22,11 @@ import {
   loadFirmwareManifest,
   type FirmwareManifestEntry,
 } from "../lib/firmware/manifest";
+import { Sha256 } from "../lib/crypto";
 import { inspectKdimg, type KdimgInfo } from "../lib/k230/kdimg";
 import {
+  CANAAN_STOCK_04C84D3_SHA256,
+  CANAAN_STOCK_RECOVERY_URL,
   FALLBACK_NANO3S_RELEASE,
   fetchGithubNano3sReleases,
   type LatestNano3sRelease,
@@ -36,6 +39,8 @@ import {
   flashKdimgUboot,
   K230_PID,
   K230_VID,
+  NANO3S_SPI_NAND_CAPACITY_BYTES,
+  restoreNano3sRawBackup,
   waitForUbootDevice,
 } from "../lib/k230/protocol";
 import { BootModeGuide } from "./BootModeGuide";
@@ -67,6 +72,9 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
 
   const [file, setFile] = useState<File | null>(null);
   const [kdimgInfo, setKdimgInfo] = useState<KdimgInfo | null>(null);
+  const [rawBackupInfo, setRawBackupInfo] = useState<{ sha256: string; sizeBytes: number } | null>(
+    null
+  );
   const [verifyPct, setVerifyPct] = useState(0);
   const [verifyErr, setVerifyErr] = useState<string | null>(null);
   const [acceptWarnings, setAcceptWarnings] = useState(false);
@@ -98,10 +106,56 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
     if (!selectedFile) return;
     setFile(selectedFile);
     setKdimgInfo(null);
+    setRawBackupInfo(null);
     setVerifyErr(null);
     setAcceptWarnings(false);
     setFlashDone(false);
     setVerifyPct(0);
+
+    if (selectedFile.name.toLowerCase().endsWith(".bin")) {
+      if (targetRole !== "stock") {
+        setVerifyErr('Raw 256 MiB .bin backups can only be flashed in "Restore Stock" mode.');
+        return;
+      }
+      if (selectedFile.size !== NANO3S_SPI_NAND_CAPACITY_BYTES) {
+        setVerifyErr(
+          `Expected a full 256 MiB (${NANO3S_SPI_NAND_CAPACITY_BYTES.toLocaleString()} bytes) SPI NAND backup, got ${selectedFile.size.toLocaleString()} bytes.`
+        );
+        return;
+      }
+
+      appendLog(
+        `Verifying 256 MiB factory NAND backup ${selectedFile.name} (${selectedFile.size.toLocaleString()} bytes)...`
+      );
+      try {
+        const CHUNK = 4 * 1024 * 1024;
+        const hasher = new Sha256();
+        let hasNonBlank = false;
+        for (let offset = 0; offset < selectedFile.size; offset += CHUNK) {
+          const slice = new Uint8Array(
+            await selectedFile.slice(offset, Math.min(offset + CHUNK, selectedFile.size)).arrayBuffer()
+          );
+          hasher.update(slice);
+          if (!hasNonBlank) {
+            hasNonBlank = slice.some((b) => b !== 0 && b !== 0xff);
+          }
+          setVerifyPct(Math.round(((offset + slice.length) / selectedFile.size) * 100));
+        }
+        if (!hasNonBlank) {
+          setVerifyErr("Backup file appears completely blank (all 0x00 or 0xFF).");
+          return;
+        }
+        const sha256 = hasher.digestHex();
+        setRawBackupInfo({ sha256, sizeBytes: selectedFile.size });
+        setVerifyPct(100);
+        appendLog(`Verified 256 MiB factory backup • SHA-256: ${sha256.slice(0, 16)}...`);
+      } catch (err) {
+        setVerifyErr((err as Error).message);
+        appendLog(`Backup verification failed: ${(err as Error).message}`);
+      }
+      return;
+    }
+
     appendLog(
       `Inspecting ${selectedFile.name} (${(selectedFile.size / (1024 * 1024)).toFixed(2)} MiB)...`
     );
@@ -127,6 +181,13 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
     setRole(nextRole);
     setCloudFallback(null);
     if (file) {
+      if (nextRole === "mujina" && file.name.toLowerCase().endsWith(".bin")) {
+        setFile(null);
+        setRawBackupInfo(null);
+        setKdimgInfo(null);
+        setVerifyErr(null);
+        return;
+      }
       void handleFile(file, nextRole);
     }
   };
@@ -152,12 +213,13 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
     } catch (err) {
       if (err instanceof FirmwareUnavailableError) {
         const fallbackUrl =
-          err.fallbackReleaseUrl ?? (role === "mujina" ? release.kdimgUrl ?? undefined : undefined);
+          err.fallbackReleaseUrl ??
+          (role === "mujina" ? release.kdimgUrl ?? undefined : CANAAN_STOCK_RECOVERY_URL);
         setCloudFallback({
           message:
             role === "mujina"
               ? `Direct cloud mirror not configured (${err.reason}). Download ${release.tag} .kdimg below and drop it into the box.`
-              : `Canaan Stock (04c84d3) is not hosted on this mirror (${err.reason}). Drop your local stock .kdimg file below.`,
+              : `Canaan Stock (04c84d3) is not hosted on this mirror (${err.reason}). Download from Canaan (KA-01199) or drop your 256 MiB .bin backup below.`,
           fallbackUrl,
           expectedSha256: activeCloudEntry.sha256,
         });
@@ -173,27 +235,40 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
   };
 
   const runUbootFlash = async (ubootDevice: USBDevice) => {
-    if (!file || !kdimgInfo) return;
+    if (!file || (!kdimgInfo && !rawBackupInfo)) return;
     setAwaitingUbootReconnect(false);
-    appendLog("K230 U-Boot stage ready. Starting SPI NAND erase & write...");
-    await flashKdimgUboot(
-      ubootDevice,
-      file,
-      kdimgInfo,
-      appendLog,
-      (pct, partName) => {
-        setFlashPct(pct);
-        setFlashLabel(`Writing ${partName} (${pct}%)`);
-      },
-      { verifyAfterWrite: true }
-    );
+    if (role === "stock" && rawBackupInfo) {
+      appendLog("K230 U-Boot stage ready. Restoring 256 MiB factory SPI NAND backup...");
+      await restoreNano3sRawBackup(ubootDevice, file, {
+        expectedSha256: rawBackupInfo.sha256,
+        onLog: appendLog,
+        onProgress: (pct, label) => {
+          setFlashPct(pct);
+          setFlashLabel(label);
+        },
+        verifyAfterWrite: true,
+      });
+    } else if (kdimgInfo) {
+      appendLog("K230 U-Boot stage ready. Starting SPI NAND erase & write...");
+      await flashKdimgUboot(
+        ubootDevice,
+        file,
+        kdimgInfo,
+        appendLog,
+        (pct, partName) => {
+          setFlashPct(pct);
+          setFlashLabel(`Writing ${partName} (${pct}%)`);
+        },
+        { verifyAfterWrite: true }
+      );
+    }
     setFlashPct(100);
     setFlashLabel("Complete");
     setFlashDone(true);
   };
 
   const connectAndFlash = async () => {
-    if (!navigator.usb || !file || !kdimgInfo) return;
+    if (!navigator.usb || !file || (!kdimgInfo && !rawBackupInfo)) return;
     setIsBusy(true);
     setDiag(null);
     setFlashDone(false);
@@ -243,7 +318,7 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
   };
 
   const reconnectUbootAndFlash = async () => {
-    if (!navigator.usb || !file || !kdimgInfo) return;
+    if (!navigator.usb || !file || (!kdimgInfo && !rawBackupInfo)) return;
     setIsBusy(true);
     setDiag(null);
     try {
@@ -328,9 +403,10 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
 
   const imageValid =
     Boolean(file) &&
-    Boolean(kdimgInfo) &&
-    kdimgInfo!.problems.length === 0 &&
-    (kdimgInfo!.warnings.length === 0 || acceptWarnings);
+    ((Boolean(kdimgInfo) &&
+      kdimgInfo!.problems.length === 0 &&
+      (kdimgInfo!.warnings.length === 0 || acceptWarnings)) ||
+      (role === "stock" && Boolean(rawBackupInfo)));
 
   const canFlash = imageValid && !isBusy;
 
@@ -427,7 +503,11 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
   return (
     <CommandDeck
       title={role === "mujina" ? "Flash Avalon Nano 3S" : "Restore Canaan Stock"}
-      subtitle="Install Embedded Mode Mujina firmware across all 11 SPI NAND partitions over K230 WebUSB."
+      subtitle={
+        role === "mujina"
+          ? "Install Embedded Mode Mujina firmware across all 11 SPI NAND partitions over K230 WebUSB."
+          : "Restore Canaan factory firmware from an official .kdimg or your 256 MiB SPI NAND .bin backup over WebUSB."
+      }
       operatingMode="embedded"
       boardName="Avalon Nano 3S"
       status={hwStatus}
@@ -437,6 +517,8 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
       footerMeta={
         kdimgInfo ? (
           <span>SHA-256: {kdimgInfo.sha256.slice(0, 12)}…</span>
+        ) : rawBackupInfo ? (
+          <span>Backup SHA-256: {rawBackupInfo.sha256.slice(0, 12)}…</span>
         ) : (
           <span>USB ID 29f1:0230</span>
         )
@@ -497,7 +579,26 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
             </a>
           </div>
         )}
+
+        {role === "stock" && (
+          <a
+            className="btn btn-sm"
+            href={CANAAN_STOCK_RECOVERY_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <ExternalLink size={14} />
+            Get Canaan Stock (KA-01199)
+          </a>
+        )}
       </div>
+
+      {role === "stock" && (
+        <div className="provenance-strip" style={{ fontSize: 12, color: "var(--text-secondary)" }}>
+          Restore with either your <strong style={{ color: "var(--text)" }}>256 MiB Factory NAND Backup (.bin)</strong> or Canaan&apos;s official recovery{" "}
+          <span className="code-inline">.kdimg</span> (04c84d3 · sha256:{CANAAN_STOCK_04C84D3_SHA256.slice(0, 12)}…).
+        </div>
+      )}
 
       <div className="row-wrap" style={{ justifyContent: "space-between", gap: 8 }}>
         <button
@@ -552,16 +653,25 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
         </div>
       )}
 
-      {/* 2. Single Clean .kdimg Dropzone */}
+      {/* 2. Single Clean .kdimg / .bin Dropzone */}
       <FileDropzone
-        accept=".kdimg"
-        title={`Drop ${role === "mujina" ? "nano-mujina" : "Canaan stock"} .kdimg here or click to browse`}
-        subtitle="CRC32 & per-partition SHA-256 verified locally before flashing"
+        accept={role === "stock" ? ".kdimg,.bin" : ".kdimg"}
+        title={
+          role === "mujina"
+            ? "Drop nano-mujina .kdimg here or click to browse"
+            : "Drop Canaan stock .kdimg or 256 MiB .bin backup here"
+        }
+        subtitle={
+          role === "mujina"
+            ? "CRC32 & per-partition SHA-256 verified locally before flashing"
+            : "Verifies .kdimg partitions or full 256 MiB raw SPI NAND backup SHA-256 before flashing"
+        }
         fileInfo={file ? { name: file.name, sizeBytes: file.size } : null}
         onFile={(f) => void handleFile(f)}
         onClear={() => {
           setFile(null);
           setKdimgInfo(null);
+          setRawBackupInfo(null);
           setVerifyErr(null);
         }}
         disabled={isBusy}
@@ -577,6 +687,15 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
           <div className="progress-track">
             <div className="progress-fill active" style={{ width: `${verifyPct}%` }} />
           </div>
+        </div>
+      )}
+
+      {rawBackupInfo && (
+        <div className="row-wrap" style={{ fontSize: 12.5, color: "var(--green-bright)" }}>
+          <ShieldCheck size={15} />
+          <span>
+            Verified 256 MiB Factory NAND Backup (SHA-256: {rawBackupInfo.sha256.slice(0, 14)}…) — ready to restore.
+          </span>
         </div>
       )}
 
@@ -638,7 +757,13 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
           disabled={!canFlash}
         >
           <Usb size={17} />
-          <span>{isBusy ? flashLabel || "Flashing..." : "Connect Nano 3S & Flash"}</span>
+          <span>
+            {isBusy
+              ? flashLabel || "Flashing..."
+              : role === "stock"
+              ? "Connect Nano 3S & Restore Stock"
+              : "Connect Nano 3S & Flash"}
+          </span>
         </button>
       ) : (
         <button
@@ -697,7 +822,7 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
             </a>{" "}
             • Mine on{" "}
             <a
-              href="https://ixtech-pool.xyz/?utm_source=flasher&utm_medium=nano3s_done"
+              href="http://stats.ixtech-pool.xyz/?utm_source=flasher&utm_medium=nano3s_done"
               target="_blank"
               rel="noopener noreferrer"
             >

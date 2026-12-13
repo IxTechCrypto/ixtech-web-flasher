@@ -648,3 +648,188 @@ export async function backupNano3sSpiNand(
     }
   }
 }
+
+export const NANO3S_SPI_NAND_CAPACITY_BYTES = 256 * 1024 * 1024;
+
+export interface RestoreNano3sBackupOptions {
+  onLog: (line: string) => void;
+  onProgress: (pct: number, label: string) => void;
+  expectedSha256?: string;
+  verifyAfterWrite?: boolean;
+}
+
+/**
+ * Restore a full 256 MiB raw SPI NAND `.bin` factory backup onto the Nano 3S
+ * in `eraseSize`-aligned runs (erasing all-0xFF blocks, writing non-blank blocks),
+ * then verify the full 256 MiB SHA-256 on-device (`cmd 0x25`) and reboot.
+ */
+export async function restoreNano3sRawBackup(
+  device: USBDevice,
+  file: Blob,
+  options: RestoreNano3sBackupOptions
+): Promise<{ sha256: string; capacity: number }> {
+  const loaderVersion = await detectKburnLoaderVersion(device);
+  const isV2 = loaderVersion === 2;
+  const verifyAfterWrite = isV2 && options.verifyAfterWrite !== false;
+  const { interfaceNumber, epIn, epOut } = await ensureOpenAndClaimed(device);
+
+  try {
+    options.onLog(`U-Boot endpoints: IN=${epIn}, OUT=${epOut} (kburn v${loaderVersion})`);
+    await kburnNop(device, epOut, epIn);
+
+    const probePayload = new Uint8Array([KBURN_MEDIUM_SPI_NAND, 0xff]);
+    const probeResp = await sendKburnCmd(device, epOut, epIn, KBURN_CMD_DEV_PROBE, probePayload, 16);
+    const probeView = new DataView(probeResp.buffer, probeResp.byteOffset, probeResp.byteLength);
+    const outChunkSize = Number(probeView.getBigUint64(0, true));
+    if (!Number.isSafeInteger(outChunkSize) || outChunkSize <= 0) {
+      throw new Error(`Device returned invalid outChunkSize: ${outChunkSize}`);
+    }
+
+    const capResp = await sendKburnCmd(device, epOut, epIn, KBURN_CMD_DEV_GET_INFO, new Uint8Array(0), 32);
+    const capView = new DataView(capResp.buffer, capResp.byteOffset, capResp.byteLength);
+    const capacity = Number(capView.getBigUint64(0, true));
+    const blkSz = Number(capView.getBigUint64(8, true));
+    const eraseSize = Number(capView.getBigUint64(16, true));
+
+    if (!Number.isSafeInteger(capacity) || capacity <= 0 || !Number.isSafeInteger(eraseSize) || eraseSize <= 0 || capacity % eraseSize !== 0) {
+      throw new Error(`Invalid SPI NAND geometry: capacity=${capacity}, erase=${eraseSize}`);
+    }
+    if (file.size !== capacity) {
+      throw new Error(
+        `Backup size mismatch: expected ${capacity} bytes (${Math.round(capacity / (1024 * 1024))} MiB), got ${file.size} bytes.`
+      );
+    }
+
+    options.onLog(
+      `Restoring ${Math.round(capacity / (1024 * 1024))} MiB raw backup (blk=${blkSz}, erase=${eraseSize}, chunk=${outChunkSize})...`
+    );
+
+    const MAX_ERASE_RUN = 4 * 1024 * 1024;
+    const MAX_WRITE_RUN = 1024 * 1024;
+    const fullHasher = new Sha256();
+    let lastPct = -1;
+
+    let eraseStart = -1;
+    let eraseLen = 0;
+    let writeStart = -1;
+    const writeBlocks: Uint8Array[] = [];
+    let writeLen = 0;
+
+    const flushErase = async () => {
+      if (eraseStart < 0 || eraseLen <= 0) return;
+      await kburnNop(device, epOut, epIn);
+      const eraseBuf = new Uint8Array(16);
+      const eraseView = new DataView(eraseBuf.buffer);
+      eraseView.setBigUint64(0, BigInt(eraseStart), true);
+      eraseView.setBigUint64(8, BigInt(eraseLen), true);
+      await sendKburnCmd(device, epOut, epIn, KBURN_CMD_ERASE_LBA, eraseBuf);
+      eraseStart = -1;
+      eraseLen = 0;
+    };
+
+    const flushWrite = async () => {
+      if (writeStart < 0 || writeLen <= 0) return;
+      await kburnNop(device, epOut, epIn);
+      const writeCfg = new Uint8Array(32);
+      const writeView = new DataView(writeCfg.buffer);
+      writeView.setBigUint64(0, BigInt(writeStart), true);
+      writeView.setBigUint64(8, BigInt(writeLen), true);
+      writeView.setBigUint64(16, BigInt(writeLen), true);
+      writeView.setBigUint64(24, 0n, true);
+      await sendKburnCmd(device, epOut, epIn, KBURN_CMD_WRITE_LBA, writeCfg, 8);
+
+      for (const blk of writeBlocks) {
+        let sent = 0;
+        while (sent < blk.length) {
+          const want = Math.min(outChunkSize, blk.length - sent);
+          const chunk = blk.subarray(sent, sent + want);
+          const outRes = await device.transferOut(epOut, chunk as BufferSource);
+          if (outRes.status !== "ok") {
+            throw new Error(`Chunk write failed at 0x${(writeStart + sent).toString(16)}: ${outRes.status}`);
+          }
+          sent += want;
+        }
+      }
+
+      if (!isV2 && writeLen % outChunkSize === 0) {
+        await device.transferOut(epOut, new Uint8Array(0));
+      }
+
+      const ackRes = await device.transferIn(epIn, PACKET_SIZE);
+      if (ackRes.status !== "ok" || !ackRes.data) {
+        throw new Error(`Missing WRITE_DONE ack at 0x${writeStart.toString(16)}`);
+      }
+      parseResponsePacket(ackRes.data, KBURN_CMD_WRITE_LBA);
+
+      writeStart = -1;
+      writeBlocks.length = 0;
+      writeLen = 0;
+    };
+
+    for (let offset = 0; offset < capacity; offset += eraseSize) {
+      const block = new Uint8Array(await file.slice(offset, offset + eraseSize).arrayBuffer());
+      fullHasher.update(block);
+      const isBlank = block.every((b) => b === 0xff);
+
+      if (isBlank) {
+        if (writeLen > 0) await flushWrite();
+        if (eraseStart < 0) eraseStart = offset;
+        eraseLen += eraseSize;
+        if (eraseLen >= MAX_ERASE_RUN) await flushErase();
+      } else {
+        if (eraseLen > 0) await flushErase();
+        if (writeStart < 0) writeStart = offset;
+        writeBlocks.push(block);
+        writeLen += eraseSize;
+        if (writeLen >= MAX_WRITE_RUN) await flushWrite();
+      }
+
+      const pct = Math.min(98, Math.floor(((offset + eraseSize) * 98) / capacity));
+      if (pct !== lastPct) {
+        lastPct = pct;
+        options.onProgress(pct, `Restoring factory NAND (${pct}%)`);
+      }
+    }
+
+    await flushErase();
+    await flushWrite();
+
+    const actualSha256 = fullHasher.digestHex();
+    if (options.expectedSha256 && actualSha256 !== options.expectedSha256.toLowerCase()) {
+      throw new Error(
+        `Backup SHA-256 mismatch: expected ${options.expectedSha256.slice(0, 12)}..., got ${actualSha256.slice(0, 12)}...`
+      );
+    }
+
+    if (verifyAfterWrite) {
+      options.onProgress(99, "Verifying all 256 MiB on Nano 3S...");
+      await verifyK230RangeSha256(device, epOut, epIn, 0, capacity, actualSha256);
+      options.onLog("Verified full SPI NAND restore SHA-256 on-device.");
+    }
+
+    options.onLog("Factory restore written. Sending reboot command...");
+    try {
+      await kburnNop(device, epOut, epIn);
+      const rebootBuf = new Uint8Array(8);
+      new DataView(rebootBuf.buffer).setBigUint64(0, REBOOT_MARK, true);
+      await sendKburnCmd(device, epOut, epIn, KBURN_CMD_REBOOT, rebootBuf, 0);
+    } catch {
+      // Expected when the device immediately resets mid-USB-transfer
+    }
+    options.onProgress(100, "Complete");
+    options.onLog("Nano 3S reboot triggered.");
+
+    return { sha256: actualSha256, capacity };
+  } finally {
+    try {
+      await device.releaseInterface(interfaceNumber);
+    } catch {
+      // ignore
+    }
+    try {
+      await device.close();
+    } catch {
+      // ignore
+    }
+  }
+}
