@@ -399,26 +399,27 @@ describe("ESP32 Panels Full End-to-End Integration Suite", () => {
     // Fill SSID, Password, Pool Host, Port, BTC Worker
     const ssidInput = screen.getByPlaceholderText("MyHomeWiFi");
     const passInput = screen.getByPlaceholderText("••••••••");
-    const hostInput = screen.getByPlaceholderText("parasite.wtf");
-    const portInput = screen.getByPlaceholderText("42069");
+    const presetSelect = screen.getByLabelText("Pool Preset") as HTMLSelectElement;
+    expect(presetSelect.value).toBe("ixtech-sv1");
+    const hostInput = screen.getByPlaceholderText("ixtech-pool.xyz") as HTMLInputElement;
+    const portInput = screen.getByPlaceholderText("3456") as HTMLInputElement;
     const userInput = screen.getByPlaceholderText("bc1q...worker1");
 
     await user.type(ssidInput, "GrantLab24");
     await user.type(passInput, "TopSecretPass99!");
-    await user.clear(hostInput);
-    await user.type(hostInput, "parasite.wtf");
-    await user.clear(portInput);
-    await user.type(portInput, "42069");
+    await user.selectOptions(presetSelect, "parasite");
+    expect(hostInput.value).toBe("parasite.wtf");
+    expect(portInput.value).toBe("42069");
     await user.type(userInput, "bc1qtest.nerdqx1");
 
     // Expand Profile, theme & pool password
     await user.click(screen.getByRole("button", { name: /Profile, theme & pool password/i }));
 
     const selects = container.querySelectorAll("select");
-    // selects[0] = Firmware, selects[1] = Tuner Profile, selects[2] = Theme
-    expect(selects.length).toBe(3);
-    await user.selectOptions(selects[1], "balanced");
-    await user.selectOptions(selects[2], "dune");
+    // selects[0] = Firmware, selects[1] = Pool Preset, selects[2] = Tuner Profile, selects[3] = Theme
+    expect(selects.length).toBe(4);
+    await user.selectOptions(selects[2], "balanced");
+    await user.selectOptions(selects[3], "dune");
 
     await user.click(screen.getByRole("button", { name: /Connect & Flash NerdQX/i }));
 

@@ -42,6 +42,11 @@ import {
   type MujinaUiTheme,
 } from "../lib/esp32/nvs";
 import {
+  DEFAULT_POOL_PRESET,
+  matchPoolPresetId,
+  POOL_PRESETS,
+} from "../lib/esp32/poolPresets";
+import {
   DEFAULT_FIRMWARE_MANIFEST,
   fetchFirmwareBinary,
   FirmwareUnavailableError,
@@ -108,8 +113,8 @@ export function NerdQxPanel({ onOpenStock }: { onOpenStock?: () => void } = {}) 
   const [wifiSsid, setWifiSsid] = useState("");
   const [wifiPass, setWifiPass] = useState("");
   const [showWifiPass, setShowWifiPass] = useState(false);
-  const [poolHost, setPoolHost] = useState("parasite.wtf");
-  const [poolPort, setPoolPort] = useState("42069");
+  const [poolHost, setPoolHost] = useState<string>(DEFAULT_POOL_PRESET.host);
+  const [poolPort, setPoolPort] = useState<string>(String(DEFAULT_POOL_PRESET.port));
   const [poolUser, setPoolUser] = useState("");
   const [poolPass, setPoolPass] = useState("x");
   const [tunerProfile, setTunerProfile] = useState<MujinaTunerProfile>("efficient");
@@ -814,6 +819,31 @@ export function NerdQxPanel({ onOpenStock }: { onOpenStock?: () => void } = {}) 
                 </div>
               </div>
 
+              <div className="field">
+                <label htmlFor="nerdqx-pool-preset">Pool Preset</label>
+                <select
+                  id="nerdqx-pool-preset"
+                  className="select"
+                  aria-label="Pool Preset"
+                  value={matchPoolPresetId(poolHost, poolPort)}
+                  onChange={(e) => {
+                    const preset = POOL_PRESETS.find((p) => p.id === e.target.value);
+                    if (preset) {
+                      setPoolHost(preset.host);
+                      setPoolPort(String(preset.port));
+                    }
+                  }}
+                  disabled={isBusy}
+                >
+                  {POOL_PRESETS.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p.host}:{p.port})
+                    </option>
+                  ))}
+                  <option value="custom">Custom Pool...</option>
+                </select>
+              </div>
+
               <div className="grid-2">
                 <div className="field">
                   <label>Pool Host &amp; Port</label>
@@ -822,7 +852,7 @@ export function NerdQxPanel({ onOpenStock }: { onOpenStock?: () => void } = {}) 
                       type="text"
                       value={poolHost}
                       onChange={(e) => setPoolHost(e.target.value)}
-                      placeholder="parasite.wtf"
+                      placeholder="ixtech-pool.xyz"
                       disabled={isBusy}
                       style={{ flex: 1.6, minWidth: 0 }}
                     />
@@ -832,7 +862,7 @@ export function NerdQxPanel({ onOpenStock }: { onOpenStock?: () => void } = {}) 
                       max={65535}
                       value={poolPort}
                       onChange={(e) => setPoolPort(e.target.value)}
-                      placeholder="42069"
+                      placeholder="3456"
                       disabled={isBusy}
                       style={{ flex: 0.8, minWidth: 74 }}
                     />

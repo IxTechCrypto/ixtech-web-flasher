@@ -1,4 +1,5 @@
 import { crc32 } from "../crypto";
+import { ESP_PART_SUBTYPE_NVS, ESP_PART_TYPE_DATA, parseEsp32PartitionTable } from "./partitionTable";
 
 export const MUJINA_NVS_OFFSET = 0x9000;
 export const MUJINA_NVS_SIZE = 0x6000;
@@ -554,4 +555,258 @@ export function detectBoardFromNvs(partition: Uint8Array): DetectedBoardInfo | n
   }
 
   return null;
+}
+
+export interface StockMainNvsConfig {
+  wifiSsid?: string;
+  wifiPass?: string;
+  hostname?: string;
+  stratumUrl?: string;
+  stratumPort?: number;
+  stratumUser?: string;
+  stratumPass?: string;
+}
+
+function setEntryStateErased(page: Uint8Array, entryIndex: number): void {
+  const wordOffset = NVS_HEADER_SIZE + Math.floor(entryIndex / 16) * 4;
+  const bitShift = (entryIndex % 16) * 2;
+  const current = readU32LE(page, wordOffset);
+  const mask = (0x3 << bitShift) >>> 0;
+  const updated = (current & ~mask) >>> 0;
+  writeU32LE(page, wordOffset, updated);
+}
+
+function initActiveNvsPage(page: Uint8Array, seqNo: number): void {
+  page.fill(0xff);
+  writeU32LE(page, 0, NVS_PAGE_STATE_ACTIVE);
+  writeU32LE(page, 4, seqNo);
+  page[8] = NVS_VERSION_2;
+  page.fill(0xff, 9, 28);
+  const hdrCrc = crc32(page.subarray(4, 28), 0xffffffff);
+  writeU32LE(page, 28, hdrCrc);
+}
+
+function findNextFreeEntrySlot(page: Uint8Array, span: number): number {
+  for (let i = 0; i <= NVS_MAX_ENTRIES - span; i++) {
+    let allEmpty = true;
+    for (let s = 0; s < span; s++) {
+      if (getEntryState(page, i + s) !== 0x3) {
+        allEmpty = false;
+        break;
+      }
+    }
+    if (allEmpty) return i;
+  }
+  return -1;
+}
+
+/**
+ * Non-destructively patch `"main"` namespace Wi-Fi & Stratum keys into an existing
+ * NVS partition (preserving factory calibration & board keys like `boardversion`, `devicemodel`).
+ */
+export function patchStockMainNvsPartition(
+  existingPartition: Uint8Array,
+  cfg: StockMainNvsConfig
+): Uint8Array {
+  if (existingPartition.length < NVS_PAGE_SIZE || existingPartition.length % NVS_PAGE_SIZE !== 0) {
+    throw new Error("NVS partition size must be a non-empty multiple of 4096 bytes.");
+  }
+
+  const out = new Uint8Array(existingPartition);
+  const pageCount = out.length / NVS_PAGE_SIZE;
+
+  let mainNsId: number | null = null;
+  let maxNsId = 0;
+  let maxSeq = -1;
+
+  for (let p = 0; p < pageCount; p++) {
+    const page = out.subarray(p * NVS_PAGE_SIZE, (p + 1) * NVS_PAGE_SIZE);
+    const state = readU32LE(page, 0);
+    if (state !== NVS_PAGE_STATE_ACTIVE && state !== NVS_PAGE_STATE_FULL) continue;
+    const seq = readU32LE(page, 4);
+    if (seq > maxSeq) maxSeq = seq;
+
+    for (let i = 0; i < NVS_MAX_ENTRIES; i++) {
+      if (getEntryState(page, i) !== NVS_ENTRY_STATE_WRITTEN) continue;
+      const item = page.subarray(
+        NVS_ENTRIES_OFFSET + i * NVS_ENTRY_SIZE,
+        NVS_ENTRIES_OFFSET + (i + 1) * NVS_ENTRY_SIZE
+      );
+      const nsIndex = item[0];
+      const type = item[1];
+      const span = Math.max(1, item[2]);
+      if (nsIndex === 0 && type === NVS_TYPE_U8) {
+        const nsId = item[24];
+        if (nsId > maxNsId) maxNsId = nsId;
+        const keyBytes = item.subarray(8, 24);
+        const zero = keyBytes.indexOf(0);
+        const key = textDecoder.decode(keyBytes.subarray(0, zero === -1 ? keyBytes.length : zero));
+        if (key === "main") mainNsId = nsId;
+      }
+      if (span > 1) i += span - 1;
+    }
+  }
+
+  if (mainNsId === null) {
+    mainNsId = maxNsId + 1;
+    let targetPageIdx = -1;
+    for (let p = 0; p < pageCount; p++) {
+      const page = out.subarray(p * NVS_PAGE_SIZE, (p + 1) * NVS_PAGE_SIZE);
+      const state = readU32LE(page, 0);
+      if (state === NVS_PAGE_STATE_ACTIVE && findNextFreeEntrySlot(page, 1) !== -1) {
+        targetPageIdx = p;
+        break;
+      }
+      if (state === NVS_PAGE_STATE_UNINITIALIZED) {
+        initActiveNvsPage(page, maxSeq + 1);
+        maxSeq += 1;
+        targetPageIdx = p;
+        break;
+      }
+    }
+    if (targetPageIdx === -1) {
+      throw new Error("No free space in NVS partition to create 'main' namespace.");
+    }
+    const page = out.subarray(targetPageIdx * NVS_PAGE_SIZE, (targetPageIdx + 1) * NVS_PAGE_SIZE);
+    const slot = findNextFreeEntrySlot(page, 1);
+    writeNamespaceEntry(page, slot, "main", mainNsId);
+  }
+
+  const updates: Array<{ key: string; kind: "str"; val: string } | { key: string; kind: "u16"; val: number }> = [];
+  if (cfg.wifiSsid !== undefined && cfg.wifiSsid.length > 0) updates.push({ key: "wifissid", kind: "str", val: cfg.wifiSsid });
+  if (cfg.wifiPass !== undefined && cfg.wifiPass.length > 0) updates.push({ key: "wifipass", kind: "str", val: cfg.wifiPass });
+  if (cfg.hostname !== undefined && cfg.hostname.length > 0) updates.push({ key: "hostname", kind: "str", val: cfg.hostname });
+  if (cfg.stratumUrl !== undefined && cfg.stratumUrl.length > 0) updates.push({ key: "stratumurl", kind: "str", val: cfg.stratumUrl });
+  if (cfg.stratumPort !== undefined && Number.isInteger(cfg.stratumPort)) updates.push({ key: "stratumport", kind: "u16", val: cfg.stratumPort });
+  if (cfg.stratumUser !== undefined && cfg.stratumUser.length > 0) updates.push({ key: "stratumuser", kind: "str", val: cfg.stratumUser });
+  if (cfg.stratumPass !== undefined && cfg.stratumPass.length > 0) updates.push({ key: "stratumpass", kind: "str", val: cfg.stratumPass });
+
+  for (const upd of updates) {
+    // Erase any existing entry for (mainNsId, upd.key) across active/full pages
+    for (let p = 0; p < pageCount; p++) {
+      const page = out.subarray(p * NVS_PAGE_SIZE, (p + 1) * NVS_PAGE_SIZE);
+      const state = readU32LE(page, 0);
+      if (state !== NVS_PAGE_STATE_ACTIVE && state !== NVS_PAGE_STATE_FULL) continue;
+      for (let i = 0; i < NVS_MAX_ENTRIES; i++) {
+        if (getEntryState(page, i) !== NVS_ENTRY_STATE_WRITTEN) continue;
+        const item = page.subarray(
+          NVS_ENTRIES_OFFSET + i * NVS_ENTRY_SIZE,
+          NVS_ENTRIES_OFFSET + (i + 1) * NVS_ENTRY_SIZE
+        );
+        const span = Math.max(1, item[2]);
+        if (item[0] === mainNsId) {
+          const keyBytes = item.subarray(8, 24);
+          const zero = keyBytes.indexOf(0);
+          const key = textDecoder.decode(keyBytes.subarray(0, zero === -1 ? keyBytes.length : zero));
+          if (key === upd.key) {
+            for (let s = 0; s < span; s++) {
+              setEntryStateErased(page, i + s);
+            }
+          }
+        }
+        if (span > 1) i += span - 1;
+      }
+    }
+
+    const neededSpan =
+      upd.kind === "u16" ? 1 : 1 + Math.ceil((textEncoder.encode(upd.val).length + 1) / NVS_ENTRY_SIZE);
+
+    let placed = false;
+    for (let p = 0; p < pageCount; p++) {
+      const page = out.subarray(p * NVS_PAGE_SIZE, (p + 1) * NVS_PAGE_SIZE);
+      const state = readU32LE(page, 0);
+      if (state === NVS_PAGE_STATE_UNINITIALIZED) {
+        initActiveNvsPage(page, maxSeq + 1);
+        maxSeq += 1;
+      } else if (state !== NVS_PAGE_STATE_ACTIVE) {
+        continue;
+      }
+
+      const slot = findNextFreeEntrySlot(page, neededSpan);
+      if (slot !== -1) {
+        if (upd.kind === "u16") {
+          writeU16Entry(page, slot, mainNsId, upd.key, upd.val);
+        } else {
+          // Write NVS_TYPE_SZ entry
+          const strBytes = textEncoder.encode(upd.val);
+          const totalBytes = strBytes.length + 1;
+          const dataSpan = Math.ceil(totalBytes / NVS_ENTRY_SIZE);
+          const span = 1 + dataSpan;
+          const itemOffset = NVS_ENTRIES_OFFSET + slot * NVS_ENTRY_SIZE;
+          const item = page.subarray(itemOffset, itemOffset + NVS_ENTRY_SIZE);
+          item.fill(0xff);
+          item[0] = mainNsId;
+          item[1] = NVS_TYPE_SZ;
+          item[2] = span;
+          item[3] = NVS_CHUNK_ANY;
+          writeKeyField(item, upd.key);
+          writeU16LE(item, 24, totalBytes);
+          writeU16LE(item, 26, 0xffff);
+          const dataBlock = page.subarray(
+            NVS_ENTRIES_OFFSET + (slot + 1) * NVS_ENTRY_SIZE,
+            NVS_ENTRIES_OFFSET + (slot + span) * NVS_ENTRY_SIZE
+          );
+          dataBlock.fill(0xff);
+          dataBlock.set(strBytes, 0);
+          dataBlock[strBytes.length] = 0x00;
+          writeU32LE(item, 28, crc32(dataBlock.subarray(0, totalBytes), 0xffffffff));
+          writeU32LE(item, 4, computeItemCrc32(item));
+          for (let s = 0; s < span; s++) {
+            setEntryStateWritten(page, slot + s);
+          }
+        }
+        placed = true;
+        break;
+      }
+    }
+
+    if (!placed) {
+      throw new Error(`Insufficient free space in NVS partition for "${upd.key}".`);
+    }
+  }
+
+  return out;
+}
+
+/**
+ * Non-destructively patch `"main"` NVS Wi-Fi & Stratum keys into a merged stock ESP32-S3 `.bin`.
+ */
+export function patchMergedStockImageWithNvs(
+  image: Uint8Array,
+  cfg: StockMainNvsConfig
+): Uint8Array {
+  let nvsOffset = MUJINA_NVS_OFFSET;
+  let nvsSize = MUJINA_NVS_SIZE;
+
+  try {
+    const parts = parseEsp32PartitionTable(image);
+    const nvs = parts.find((p) => p.type === ESP_PART_TYPE_DATA && p.subtype === ESP_PART_SUBTYPE_NVS);
+    if (nvs) {
+      nvsOffset = nvs.offset;
+      nvsSize = nvs.size;
+    }
+  } catch {
+    // Fall back to standard 0x9000..0xF000 NVS window if partition table is absent
+  }
+
+  if (image.length < nvsOffset + nvsSize) {
+    throw new Error("Merged firmware image is smaller than the NVS partition offset.");
+  }
+
+  const out = new Uint8Array(image);
+  const patchedNvs = patchStockMainNvsPartition(out.subarray(nvsOffset, nvsOffset + nvsSize), cfg);
+  out.set(patchedNvs, nvsOffset);
+  return out;
+}
+
+export function summarizeStockNvsConfigRedacted(cfg: StockMainNvsConfig): string {
+  const parts: string[] = [];
+  if (cfg.wifiSsid) parts.push(`wifissid="${cfg.wifiSsid}"`);
+  if (cfg.wifiPass) parts.push(`wifipass=***`);
+  if (cfg.hostname) parts.push(`hostname="${cfg.hostname}"`);
+  if (cfg.stratumUrl) parts.push(`stratumurl="${cfg.stratumUrl}"`);
+  if (cfg.stratumPort !== undefined) parts.push(`stratumport=${cfg.stratumPort}`);
+  if (cfg.stratumUser) parts.push(`stratumuser="${cfg.stratumUser}"`);
+  if (cfg.stratumPass) parts.push(`stratumpass=***`);
+  return parts.length > 0 ? parts.join(", ") : "(no stock NVS changes)";
 }

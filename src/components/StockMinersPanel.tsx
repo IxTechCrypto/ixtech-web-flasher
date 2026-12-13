@@ -2,10 +2,13 @@ import {
   CheckCircle2,
   CloudDownload,
   ExternalLink,
+  Eye,
+  EyeOff,
   HardDriveDownload,
   Radar,
   ShieldAlert,
   ShieldCheck,
+  Wifi,
   Zap,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -28,6 +31,16 @@ import {
   flashEsp32Segments,
   type BackupEsp32Preset,
 } from "../lib/esp32/flasher";
+import {
+  patchMergedStockImageWithNvs,
+  summarizeStockNvsConfigRedacted,
+  type StockMainNvsConfig,
+} from "../lib/esp32/nvs";
+import {
+  DEFAULT_POOL_PRESET,
+  matchPoolPresetId,
+  POOL_PRESETS,
+} from "../lib/esp32/poolPresets";
 import {
   sliceEsp32ImagePreservingNvs,
   validateMergedEsp32Image,
@@ -73,6 +86,16 @@ export function StockMinersPanel() {
   const [binFile, setBinFile] = useState<{ name: string; data: Uint8Array } | null>(null);
   const [keepSettings, setKeepSettings] = useState(false);
   const [eraseAll, setEraseAll] = useState(false);
+
+  // Optional non-destructive USB Wi-Fi & Stratum Pool pre-seeding (skip SoftAP)
+  const [seedWifiPool, setSeedWifiPool] = useState(false);
+  const [wifiSsid, setWifiSsid] = useState("");
+  const [wifiPass, setWifiPass] = useState("");
+  const [showWifiPass, setShowWifiPass] = useState(false);
+  const [poolHost, setPoolHost] = useState<string>(DEFAULT_POOL_PRESET.host);
+  const [poolPort, setPoolPort] = useState<string>(String(DEFAULT_POOL_PRESET.port));
+  const [poolUser, setPoolUser] = useState("");
+  const [hostname, setHostname] = useState("");
 
   const [port, setPort] = useState<SerialPort | null>(null);
   const [usbId, setUsbId] = useState<UsbIdentity | null>(null);
@@ -256,10 +279,29 @@ export function StockMinersPanel() {
       const targetPort = port ?? (await connectPort());
       if (!targetPort) return;
 
+      let imageToFlash = binFile.data;
+      if (seedWifiPool && !keepSettings && !eraseAll) {
+        const cfg: StockMainNvsConfig = {};
+        if (wifiSsid.trim()) cfg.wifiSsid = wifiSsid.trim();
+        if (wifiPass) cfg.wifiPass = wifiPass;
+        if (hostname.trim()) cfg.hostname = hostname.trim();
+        if (poolHost.trim()) cfg.stratumUrl = poolHost.trim();
+        const parsedPort = Number(poolPort.trim());
+        if (Number.isInteger(parsedPort) && parsedPort >= 1 && parsedPort <= 65535) {
+          cfg.stratumPort = parsedPort;
+        }
+        if (poolUser.trim()) cfg.stratumUser = poolUser.trim();
+
+        if (Object.keys(cfg).length > 0) {
+          appendLog(`Seeding Stock NVS ("main"): ${summarizeStockNvsConfigRedacted(cfg)}`);
+          imageToFlash = patchMergedStockImageWithNvs(binFile.data, cfg);
+        }
+      }
+
       const segments =
         keepSettings && !eraseAll
-          ? sliceEsp32ImagePreservingNvs(binFile.data, activeModel?.id ?? "stock")
-          : [{ name: binFile.name, address: 0x0, data: binFile.data }];
+          ? sliceEsp32ImagePreservingNvs(imageToFlash, activeModel?.id ?? "stock")
+          : [{ name: binFile.name, address: 0x0, data: imageToFlash }];
 
       await flashEsp32Segments(targetPort, segments, {
         eraseAll,
@@ -608,16 +650,158 @@ export function StockMinersPanel() {
         </div>
       )}
 
-      {/* 5. Keep Existing Settings Toggle */}
+      {/* 5. Keep Existing Settings OR Pre-Configure Wi-Fi & Pool */}
       <label className="clean-toggle-row">
         <input
           type="checkbox"
           checked={keepSettings}
-          onChange={(e) => setKeepSettings(e.target.checked)}
+          onChange={(e) => {
+            setKeepSettings(e.target.checked);
+            if (e.target.checked) setSeedWifiPool(false);
+          }}
           disabled={isBusy || eraseAll || (family === "custom" && customValidation?.nvs === undefined)}
         />
         <span>Keep existing Wi-Fi &amp; pool settings (skip NVS partition)</span>
       </label>
+
+      {family !== "nerdnos" && activeModel?.id !== "bitaxe-turbo-touch" && (
+        <div>
+          <label className="clean-toggle-row">
+            <span className="row-wrap" style={{ gap: 8, fontSize: 13 }}>
+              <Wifi size={14} color="var(--accent)" />
+              <span>Pre-configure Wi-Fi &amp; Stratum Pool over USB (skip SoftAP)</span>
+            </span>
+            <input
+              type="checkbox"
+              checked={seedWifiPool}
+              onChange={(e) => {
+                setSeedWifiPool(e.target.checked);
+                if (e.target.checked) {
+                  setKeepSettings(false);
+                  setEraseAll(false);
+                }
+              }}
+              disabled={isBusy || eraseAll}
+            />
+          </label>
+
+          {seedWifiPool && (
+            <div className="clean-toggle-panel" style={{ marginTop: 8 }}>
+              <div style={{ fontSize: 11.5, color: "var(--text-secondary)", marginBottom: 8 }}>
+                Merges Wi-Fi &amp; pool into the factory NVS partition without erasing board calibration — boots directly onto your Wi-Fi.
+              </div>
+              <div className="grid-2">
+                <div className="field">
+                  <label>2.4 GHz Wi-Fi SSID</label>
+                  <input
+                    type="text"
+                    value={wifiSsid}
+                    onChange={(e) => setWifiSsid(e.target.value)}
+                    placeholder="MyHomeWiFi"
+                    maxLength={32}
+                    disabled={isBusy}
+                  />
+                </div>
+                <div className="field">
+                  <label>Wi-Fi Password</label>
+                  <div className="row-wrap" style={{ flexWrap: "nowrap", gap: 6 }}>
+                    <input
+                      type={showWifiPass ? "text" : "password"}
+                      value={wifiPass}
+                      onChange={(e) => setWifiPass(e.target.value)}
+                      placeholder="••••••••"
+                      maxLength={63}
+                      disabled={isBusy}
+                      style={{ flex: 1, minWidth: 0 }}
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={() => setShowWifiPass((v) => !v)}
+                      aria-label={showWifiPass ? "Hide Wi-Fi password" : "Show Wi-Fi password"}
+                    >
+                      {showWifiPass ? <EyeOff size={14} /> : <Eye size={14} />}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="field" style={{ marginTop: 8 }}>
+                <label htmlFor="stock-pool-preset">Pool Preset</label>
+                <select
+                  id="stock-pool-preset"
+                  className="select"
+                  aria-label="Pool Preset"
+                  value={matchPoolPresetId(poolHost, poolPort)}
+                  onChange={(e) => {
+                    const preset = POOL_PRESETS.find((p) => p.id === e.target.value);
+                    if (preset) {
+                      setPoolHost(preset.host);
+                      setPoolPort(String(preset.port));
+                    }
+                  }}
+                  disabled={isBusy}
+                >
+                  {POOL_PRESETS.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p.host}:{p.port})
+                    </option>
+                  ))}
+                  <option value="custom">Custom Pool...</option>
+                </select>
+              </div>
+
+              <div className="grid-2" style={{ marginTop: 8 }}>
+                <div className="field">
+                  <label>Pool Host &amp; Port</label>
+                  <div className="row-wrap" style={{ flexWrap: "nowrap", gap: 6 }}>
+                    <input
+                      type="text"
+                      value={poolHost}
+                      onChange={(e) => setPoolHost(e.target.value)}
+                      placeholder="ixtech-pool.xyz"
+                      disabled={isBusy}
+                      style={{ flex: 1.6, minWidth: 0 }}
+                    />
+                    <input
+                      type="number"
+                      min={1}
+                      max={65535}
+                      value={poolPort}
+                      onChange={(e) => setPoolPort(e.target.value)}
+                      placeholder="3456"
+                      disabled={isBusy}
+                      style={{ flex: 0.8, minWidth: 74 }}
+                    />
+                  </div>
+                </div>
+                <div className="field">
+                  <label>BTC Address / Worker</label>
+                  <input
+                    type="text"
+                    value={poolUser}
+                    onChange={(e) => setPoolUser(e.target.value)}
+                    placeholder="bc1q...worker1"
+                    disabled={isBusy}
+                  />
+                </div>
+              </div>
+
+              <div className="field" style={{ marginTop: 8 }}>
+                <label>Hostname (Optional)</label>
+                <input
+                  type="text"
+                  value={hostname}
+                  onChange={(e) => setHostname(e.target.value)}
+                  placeholder="bitaxe"
+                  maxLength={32}
+                  disabled={isBusy}
+                />
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {diag && <DiagnosticCard diagnostic={diag} onDismiss={() => setDiag(null)} />}
 
