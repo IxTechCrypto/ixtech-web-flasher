@@ -6,6 +6,7 @@ export interface HandoffCardProps {
   mode?: "network" | "usb-passthrough";
   title?: string;
   subtitle?: string;
+  primaryLabel?: string;
   ip?: string;
   softApUrl?: string;
   secondaryUrl?: string;
@@ -26,6 +27,7 @@ export function HandoffCard({
   mode = "network",
   title,
   subtitle,
+  primaryLabel = "Open Mujina Dashboard",
   ip,
   softApUrl,
   secondaryUrl,
@@ -150,24 +152,8 @@ export function HandoffCard({
   }
 
   return (
-    <div
-      className="alert success"
-      style={{
-        display: "flex",
-        flexWrap: "wrap",
-        alignItems: "center",
-        justifyContent: "space-between",
-        gap: "16px",
-      }}
-    >
-      <div
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          gap: "10px",
-          flex: "1 1 260px",
-        }}
-      >
+    <div className="alert success handoff-card">
+      <div className="handoff-card-body">
         <div>
           <div style={{ fontWeight: 700, fontSize: "14px" }}>
             {title ?? "Miner Online & Ready"}
@@ -178,7 +164,7 @@ export function HandoffCard({
           </div>
         </div>
 
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+        <div className="handoff-card-actions">
           {primaryUrl && (
             <a
               href={primaryUrl}
@@ -186,7 +172,7 @@ export function HandoffCard({
               rel="noopener noreferrer"
               className="btn btn-sm btn-success"
             >
-              <span>Open Mujina Dashboard ({primaryUrl})</span>
+              <span>{primaryLabel} ({primaryUrl})</span>
               <ExternalLink size={13} aria-hidden="true" />
             </a>
           )}
@@ -233,21 +219,10 @@ export function HandoffCard({
       </div>
 
       {qrSvg && (
-        <div
-          style={{
-            background: "#ffffff",
-            padding: "8px",
-            borderRadius: "8px",
-            display: "inline-flex",
-            flexDirection: "column",
-            alignItems: "center",
-            gap: "4px",
-            flexShrink: 0,
-          }}
-        >
+        <div className="handoff-qr">
           <svg
-            width={116}
-            height={116}
+            width={92}
+            height={92}
             viewBox={`0 0 ${qrSvg.viewBoxSize} ${qrSvg.viewBoxSize}`}
             shapeRendering="crispEdges"
             role="img"
@@ -262,10 +237,11 @@ export function HandoffCard({
           </svg>
           <span
             style={{
-              fontSize: "10px",
+              fontSize: "9.5px",
               color: "#0f172a",
               fontFamily: "var(--font-mono)",
-              fontWeight: 600,
+              fontWeight: 700,
+              letterSpacing: "0.04em",
             }}
           >
             SCAN TO OPEN

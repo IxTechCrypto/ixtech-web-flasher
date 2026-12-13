@@ -413,13 +413,13 @@ export function BitaxePanel({ onOpenStock }: { onOpenStock?: () => void } = {}) 
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       {benchTools}
       <label className="clean-toggle-row" style={{ margin: 0 }}>
+        <span>Keep existing Wi-Fi &amp; pool settings (skip NVS when flashing full 0x0 images)</span>
         <input
           type="checkbox"
           checked={keepSettings}
           onChange={(e) => setKeepSettings(e.target.checked)}
           disabled={isBusy}
         />
-        <span>Keep existing Wi-Fi &amp; pool settings (skip NVS when flashing full 0x0 images)</span>
       </label>
       {onOpenStock && (
         <button type="button" className="btn btn-sm" style={{ alignSelf: "flex-start" }} onClick={onOpenStock}>

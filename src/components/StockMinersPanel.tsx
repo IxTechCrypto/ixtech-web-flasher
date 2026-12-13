@@ -375,16 +375,17 @@ export function StockMinersPanel() {
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div className="row-wrap" style={{ justifyContent: "space-between" }}>
         <label className="clean-toggle-row" style={{ margin: 0 }}>
+          <span>Include prerelease / beta firmware</span>
           <input
             type="checkbox"
             checked={includePrereleases}
             onChange={(e) => setIncludePrereleases(e.target.checked)}
             disabled={isBusy}
           />
-          <span>Include prerelease / beta firmware</span>
         </label>
 
         <label className="clean-toggle-row" style={{ margin: 0 }}>
+          <span>Full chip erase before flash</span>
           <input
             type="checkbox"
             checked={eraseAll}
@@ -394,7 +395,6 @@ export function StockMinersPanel() {
             }}
             disabled={isBusy}
           />
-          <span>Full chip erase before flash</span>
         </label>
       </div>
 
@@ -652,6 +652,7 @@ export function StockMinersPanel() {
 
       {/* 5. Keep Existing Settings OR Pre-Configure Wi-Fi & Pool */}
       <label className="clean-toggle-row">
+        <span>Keep existing Wi-Fi &amp; pool settings (skip NVS partition)</span>
         <input
           type="checkbox"
           checked={keepSettings}
@@ -661,7 +662,6 @@ export function StockMinersPanel() {
           }}
           disabled={isBusy || eraseAll || (family === "custom" && customValidation?.nvs === undefined)}
         />
-        <span>Keep existing Wi-Fi &amp; pool settings (skip NVS partition)</span>
       </label>
 
       {family !== "nerdnos" && activeModel?.id !== "bitaxe-turbo-touch" && (
@@ -835,6 +835,7 @@ export function StockMinersPanel() {
       {flashDone && (
         <HandoffCard
           mode="network"
+          primaryLabel="Open Miner Dashboard"
           title={`${activeModel?.name ?? "Stock Miner"} Flashed`}
           subtitle="Device is rebooting. Open Live UART to watch DHCP IP assignment or connect to its AP."
           ip={detectedIp ?? undefined}

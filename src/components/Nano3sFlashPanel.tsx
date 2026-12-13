@@ -386,13 +386,13 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
       </div>
 
       <label className="clean-toggle-row" style={{ margin: 0 }}>
+        <span>Show prerelease / beta Nano 3S releases</span>
         <input
           type="checkbox"
           checked={showPrereleases}
           onChange={(e) => setShowPrereleases(e.target.checked)}
           disabled={isBusy}
         />
-        <span>Show prerelease / beta Nano 3S releases</span>
       </label>
 
       <BootModeGuide mode="nano3s" />
