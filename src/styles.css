@@ -263,11 +263,11 @@ body {
 .hw-tab {
   position: relative;
   cursor: pointer;
-  min-height: 60px;
+  min-height: 58px;
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 9px 11px;
+  gap: 8px;
+  padding: 8px 10px;
   border-radius: var(--radius-md);
   background: var(--surface);
   border: 1px solid var(--border);
@@ -321,7 +321,7 @@ body {
 
 .hw-tab-title {
   font-family: var(--font-display);
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 700;
   line-height: 1.2;
   white-space: nowrap;
@@ -627,8 +627,9 @@ select.select {
 
 .field select,
 select.select {
-  appearance: none;
-  -webkit-appearance: none;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
   padding-right: 34px;
   cursor: pointer;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
@@ -1726,6 +1727,13 @@ details.disclosure summary {
 .clean-toggle-row > span {
   font-size: 13px;
   color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+}
+
+.clean-toggle-row > span > svg {
+  flex-shrink: 0;
 }
 
 .handoff-card {
