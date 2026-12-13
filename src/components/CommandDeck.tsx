@@ -73,6 +73,7 @@ export function CommandDeck({
 
   const [drawer, setDrawer] = useState<"none" | "console" | "tools">(defaultOpenDrawer);
   const [copied, setCopied] = useState(false);
+  const [copiedDiag, setCopiedDiag] = useState(false);
   const [consoleTab, setConsoleTab] = useState<"log" | "uart">("log");
   const [monitorRunning, setMonitorRunning] = useState(false);
   const [uartLines, setUartLines] = useState<string[]>([]);
@@ -198,6 +199,26 @@ export function CommandDeck({
     await navigator.clipboard.writeText(activeLines.join("\n"));
     setCopied(true);
     setTimeout(() => setCopied(false), 1600);
+  };
+
+  const copyRedactedDiagnostics = async () => {
+    const scrub = (line: string) =>
+      redactSerialInput(line).replace(
+        /(wifi[_-]?pass(?:word)?|pool[_-]?pass(?:word)?|password|pass)\s*[:=]\s*\S+/gi,
+        "$1=***"
+      );
+    const nav = typeof navigator !== "undefined" ? navigator : undefined;
+    const report = [
+      `=== Mujina Web Flasher Diagnostics ===`,
+      `Target: ${boardName} (${title})`,
+      `Secure Context: ${typeof window !== "undefined" ? String(window.isSecureContext) : "unknown"}`,
+      `WebSerial: ${nav && "serial" in nav ? "yes" : "no"} | WebUSB: ${nav && "usb" in nav ? "yes" : "no"} | WebBLE: ${nav && "bluetooth" in nav ? "yes" : "no"}`,
+      `--- Logs (${logs.length}) ---`,
+      ...logs.slice(-60).map(scrub),
+    ].join("\n");
+    await navigator.clipboard.writeText(report);
+    setCopiedDiag(true);
+    setTimeout(() => setCopiedDiag(false), 1600);
   };
 
   const handleClear = () => {
@@ -381,6 +402,15 @@ export function CommandDeck({
                 </>
               )}
 
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={copyRedactedDiagnostics}
+                aria-label="Copy redacted diagnostics"
+              >
+                {copiedDiag ? <Check size={13} /> : <Copy size={13} />}
+                {copiedDiag ? "Copied Diag" : "Diagnostics"}
+              </button>
               <button
                 type="button"
                 className="btn btn-sm"

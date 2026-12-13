@@ -1,3 +1,4 @@
+import { Sha256 } from "../crypto";
 import type { KdimgInfo } from "./kdimg";
 
 export const K230_VID = 0x29f1;
@@ -10,6 +11,9 @@ export const EP0_PROG_START = 4;
 export const DEFAULT_LOADER_ADDRESS = 0x80360000;
 export const BROM_PAGE_SIZE = 1000;
 
+export const KBURN_LOADER_V2_SHA256 =
+  "7ffdef7642c88a7ed28f0b3444a465abdb0b60a0b81db5bc4a09515fb8c09ce3";
+
 // U-Boot KBURN protocol constants
 export const KBURN_MEDIUM_SPI_NAND = 3;
 export const KBURN_CMD_NONE = 0x00;
@@ -18,6 +22,9 @@ export const KBURN_CMD_DEV_PROBE = 0x10;
 export const KBURN_CMD_DEV_GET_INFO = 0x11;
 export const KBURN_CMD_ERASE_LBA = 0x20;
 export const KBURN_CMD_WRITE_LBA = 0x21;
+export const KBURN_CMD_READ_LBA = 0x23;
+export const KBURN_CMD_READ_LBA_CHUNK = 0x24;
+export const KBURN_CMD_VERIFY_SHA256 = 0x25;
 
 export const CMD_FLAG_DEV_TO_HOST = 0x8000;
 export const PACKET_SIZE = 60;
@@ -171,6 +178,31 @@ export async function detectK230Stage(device: USBDevice): Promise<K230Stage> {
 }
 
 /**
+ * Query vendor request 0 (value=1) to detect Kendryte's v2 `kburn` loader,
+ * which supports SPI NAND readback (`0x23`) and on-device SHA-256 verification (`0x25`).
+ */
+export async function detectKburnLoaderVersion(device: USBDevice): Promise<1 | 2> {
+  try {
+    const res = await device.controlTransferIn(
+      {
+        requestType: "vendor",
+        recipient: "device",
+        request: 0,
+        value: 1,
+        index: 0,
+      },
+      4
+    );
+    if (res.status === "ok" && res.data && res.data.byteLength === 4 && res.data.getUint32(0, true) === 2) {
+      return 2;
+    }
+  } catch {
+    // Older v1 loaders stall or reject vendor request 0 with value=1
+  }
+  return 1;
+}
+
+/**
  * Stage 1: Upload `loader_spi_nand.bin` to K230 BootROM SRAM and jump to it.
  */
 export async function bootK230Loader(
@@ -281,6 +313,60 @@ async function kburnNop(device: USBDevice, epOut: number, epIn: number): Promise
   await sendKburnCmd(device, epOut, epIn, KBURN_CMD_NONE, new Uint8Array(0), 16, true);
 }
 
+function bytesToHex(bytes: Uint8Array): string {
+  let out = "";
+  for (let i = 0; i < bytes.length; i++) {
+    out += bytes[i].toString(16).padStart(2, "0");
+  }
+  return out;
+}
+
+function sha256ErasedSpan(size: number): string {
+  const CHUNK = 1024 * 1024;
+  const fill = new Uint8Array(Math.min(size, CHUNK)).fill(0xff);
+  const hasher = new Sha256();
+  for (let offset = 0; offset < size; offset += fill.length) {
+    const len = Math.min(fill.length, size - offset);
+    hasher.update(len === fill.length ? fill : fill.subarray(0, len));
+  }
+  return hasher.digestHex();
+}
+
+/**
+ * Ask the v2 K230 loader (`cmd 0x25`) to compute SHA-256 over `[offset, offset + length)` on SPI NAND
+ * and verify it matches `expectedSha256`.
+ */
+export async function verifyK230RangeSha256(
+  device: USBDevice,
+  epOut: number,
+  epIn: number,
+  offset: number,
+  length: number,
+  expectedSha256: string
+): Promise<string> {
+  const req = new Uint8Array(16);
+  const reqView = new DataView(req.buffer);
+  reqView.setBigUint64(0, BigInt(offset), true);
+  reqView.setBigUint64(8, BigInt(length), true);
+
+  const resp = await sendKburnCmd(device, epOut, epIn, KBURN_CMD_VERIFY_SHA256, req, 48);
+  const respView = new DataView(resp.buffer, resp.byteOffset, resp.byteLength);
+  const verifiedLen = Number(respView.getBigUint64(32, true));
+  const actualSha256 = bytesToHex(resp.subarray(0, 32));
+
+  if (verifiedLen !== length) {
+    throw new Error(
+      `SPI NAND verification length mismatch at 0x${offset.toString(16)}: expected ${length}, got ${verifiedLen}.`
+    );
+  }
+  if (actualSha256 !== expectedSha256.toLowerCase()) {
+    throw new Error(
+      `SPI NAND SHA-256 mismatch at 0x${offset.toString(16)}: expected ${expectedSha256.slice(0, 12)}..., got ${actualSha256.slice(0, 12)}...`
+    );
+  }
+  return actualSha256;
+}
+
 /**
  * Stage 2: Probe SPI NAND, erase spare regions, stream all `.kdimg` partitions, and reboot.
  */
@@ -289,12 +375,16 @@ export async function flashKdimgUboot(
   file: Blob,
   info: KdimgInfo,
   onLog: (line: string) => void,
-  onProgress: (pct: number, partName: string) => void
+  onProgress: (pct: number, partName: string) => void,
+  options?: { verifyAfterWrite?: boolean }
 ): Promise<void> {
+  const loaderVersion = await detectKburnLoaderVersion(device);
+  const isV2 = loaderVersion === 2;
+  const verifyAfterWrite = isV2 && options?.verifyAfterWrite !== false;
   const { interfaceNumber, epIn, epOut } = await ensureOpenAndClaimed(device);
 
   try {
-    onLog(`U-Boot endpoints: IN=${epIn}, OUT=${epOut}`);
+    onLog(`U-Boot endpoints: IN=${epIn}, OUT=${epOut} (kburn v${loaderVersion})`);
     await kburnNop(device, epOut, epIn);
 
     // Probe SPI_NAND
@@ -340,6 +430,11 @@ export async function flashKdimgUboot(
         eraseView.setBigUint64(0, BigInt(span.start), true);
         eraseView.setBigUint64(8, BigInt(span.size), true);
         await sendKburnCmd(device, epOut, epIn, KBURN_CMD_ERASE_LBA, eraseBuf);
+        if (verifyAfterWrite) {
+          const expectedErasedSha = sha256ErasedSpan(span.size);
+          await verifyK230RangeSha256(device, epOut, epIn, span.start, span.size, expectedErasedSha);
+          onLog(`Verified erased spare region at 0x${span.start.toString(16).padStart(8, "0")}.`);
+        }
       }
 
       onLog(`Writing ${part.name} @ 0x${part.offset.toString(16).padStart(8, "0")} (${Math.round(part.writeSize / 1024)} KiB)...`);
@@ -380,7 +475,7 @@ export async function flashKdimgUboot(
         onProgress(Math.min(100, Math.round((writtenTotal / totalBytes) * 100)), part.name);
       }
 
-      if (part.writeSize % outChunkSize === 0) {
+      if (!isV2 && part.writeSize % outChunkSize === 0) {
         await device.transferOut(epOut, new Uint8Array(0));
       }
 
@@ -389,6 +484,18 @@ export async function flashKdimgUboot(
         throw new Error(`Missing WRITE_DONE ack for ${part.name}`);
       }
       parseResponsePacket(ackRes.data, KBURN_CMD_WRITE_LBA);
+
+      if (verifyAfterWrite && part.contentSize > 0 && part.expectedSha256) {
+        await verifyK230RangeSha256(
+          device,
+          epOut,
+          epIn,
+          part.offset,
+          part.contentSize,
+          part.expectedSha256
+        );
+        onLog(`Verified ${part.name} SHA-256 on SPI NAND.`);
+      }
     }
 
     onLog("All partitions written. Sending reboot command...");
@@ -401,6 +508,133 @@ export async function flashKdimgUboot(
       // Expected when the device immediately resets mid-USB-transfer
     }
     onLog("Nano 3S reboot triggered.");
+  } finally {
+    try {
+      await device.releaseInterface(interfaceNumber);
+    } catch {
+      // ignore
+    }
+    try {
+      await device.close();
+    } catch {
+      // ignore
+    }
+  }
+}
+
+export interface BackupNano3sOptions {
+  onLog: (line: string) => void;
+  onProgress: (pct: number, label: string) => void;
+  verifyOnDevice?: boolean;
+  maxBytes?: number;
+}
+
+/**
+ * Read the full Nano 3S SPI NAND (256 MiB) into a downloadable Blob using Kendryte's v2 kburn loader,
+ * and optionally verify the resulting SHA-256 directly on-device (`cmd 0x25`).
+ */
+export async function backupNano3sSpiNand(
+  device: USBDevice,
+  options: BackupNano3sOptions
+): Promise<{ blob: Blob; sha256: string; capacity: number }> {
+  const loaderVersion = await detectKburnLoaderVersion(device);
+  if (loaderVersion !== 2) {
+    throw new Error(
+      "SPI NAND backup requires the v2 K230 loader. Re-enter USB boot mode and try again."
+    );
+  }
+
+  const { interfaceNumber, epIn, epOut } = await ensureOpenAndClaimed(device);
+
+  try {
+    await kburnNop(device, epOut, epIn);
+
+    const probePayload = new Uint8Array([KBURN_MEDIUM_SPI_NAND, 0xff]);
+    const probeResp = await sendKburnCmd(device, epOut, epIn, KBURN_CMD_DEV_PROBE, probePayload, 16);
+    const probeView = new DataView(probeResp.buffer, probeResp.byteOffset, probeResp.byteLength);
+    const inChunkSize = Number(probeView.getBigUint64(8, true));
+    if (!Number.isSafeInteger(inChunkSize) || inChunkSize < 1 || inChunkSize > 65535) {
+      throw new Error(`Invalid K230 read chunk size: ${inChunkSize}`);
+    }
+
+    const capResp = await sendKburnCmd(device, epOut, epIn, KBURN_CMD_DEV_GET_INFO, new Uint8Array(0), 32);
+    const capView = new DataView(capResp.buffer, capResp.byteOffset, capResp.byteLength);
+    const capacity = Number(capView.getBigUint64(0, true));
+    const readLength = options.maxBytes ? Math.min(options.maxBytes, capacity) : capacity;
+    if (readLength <= 0) {
+      throw new Error(`Invalid SPI NAND capacity: ${capacity}`);
+    }
+
+    options.onLog(
+      `Starting SPI NAND backup (${Math.round(readLength / (1024 * 1024))} MiB, chunk=${inChunkSize})...`
+    );
+
+    const readReq = new Uint8Array(16);
+    const readView = new DataView(readReq.buffer);
+    readView.setBigUint64(0, 0n, true);
+    readView.setBigUint64(8, BigInt(readLength), true);
+    await sendKburnCmd(device, epOut, epIn, KBURN_CMD_READ_LBA, readReq);
+
+    const hasher = new Sha256();
+    const blobParts: Blob[] = [];
+    const FLUSH_SIZE = 1024 * 1024;
+    let stageBuf = new Uint8Array(FLUSH_SIZE + inChunkSize);
+    let stageOffset = 0;
+    let received = 0;
+    let hasNonBlank = false;
+    let lastPct = -1;
+
+    while (received < readLength) {
+      const want = Math.min(readLength - received, inChunkSize);
+      const inRes = await device.transferIn(epIn, HEADER_SIZE + want);
+      if (inRes.status !== "ok" || !inRes.data) {
+        throw new Error(`USB transferIn failed during backup: ${inRes.status}`);
+      }
+      const chunk = parseResponsePacket(inRes.data, KBURN_CMD_READ_LBA_CHUNK, want);
+      hasher.update(chunk);
+      if (!hasNonBlank) {
+        hasNonBlank = chunk.some((b) => b !== 0 && b !== 0xff);
+      }
+
+      stageBuf.set(chunk, stageOffset);
+      stageOffset += chunk.length;
+      received += chunk.length;
+
+      if (stageOffset >= FLUSH_SIZE || received === readLength) {
+        blobParts.push(new Blob([stageBuf.subarray(0, stageOffset) as BlobPart]));
+        stageOffset = 0;
+      }
+
+      const pct = Math.floor((received * 100) / readLength);
+      if (pct !== lastPct) {
+        lastPct = pct;
+        options.onProgress(pct, `Reading SPI NAND (${pct}%)`);
+      }
+    }
+
+    // Final completion packet for KBURN_CMD_READ_LBA_CHUNK
+    const doneRes = await device.transferIn(epIn, PACKET_SIZE);
+    if (doneRes.status !== "ok" || !doneRes.data) {
+      throw new Error("Missing backup completion packet from K230.");
+    }
+    parseResponsePacket(doneRes.data, KBURN_CMD_READ_LBA_CHUNK);
+
+    if (!hasNonBlank) {
+      throw new Error("SPI NAND appears completely blank. Aborting backup.");
+    }
+
+    const digest = hasher.digestHex();
+    if (options.verifyOnDevice !== false) {
+      options.onProgress(100, "Verifying backup SHA-256 on Nano 3S...");
+      await verifyK230RangeSha256(device, epOut, epIn, 0, readLength, digest);
+      options.onLog(`Backup verified on-device (SHA-256: ${digest.slice(0, 16)}...).`);
+    }
+
+    return {
+      blob: new Blob(blobParts, { type: "application/octet-stream" }),
+      sha256: digest,
+      capacity,
+    };
   } finally {
     try {
       await device.releaseInterface(interfaceNumber);

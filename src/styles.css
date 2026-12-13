@@ -89,6 +89,14 @@ body {
   --sheen: rgba(0, 240, 255, 0.11);
 }
 
+.app-shell[data-theme="stock"] {
+  --accent: #a855f7;
+  --accent-border: rgba(168, 85, 247, 0.68);
+  --accent-glow: rgba(168, 85, 247, 0.22);
+  --accent-soft: rgba(168, 85, 247, 0.1);
+  --sheen: rgba(168, 85, 247, 0.11);
+}
+
 .ambient-aura {
   pointer-events: none;
   position: fixed;
@@ -220,11 +228,18 @@ body {
   color: var(--text-secondary);
 }
 
-/* 4-Card Hardware Selector */
+/* 5-Card Hardware Selector */
 .hw-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.provenance-strip {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: rgba(10, 14, 26, 0.62);
 }
 
 @media (max-width: 920px) {

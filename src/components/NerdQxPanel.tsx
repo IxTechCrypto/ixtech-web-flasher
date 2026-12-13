@@ -53,6 +53,8 @@ import {
   type FirmwareManifest,
   type FirmwareManifestEntry,
 } from "../lib/firmware/manifest";
+import { sliceEsp32ImagePreservingNvs } from "../lib/esp32/partitionTable";
+import { BootModeGuide } from "./BootModeGuide";
 import { CommandDeck } from "./CommandDeck";
 import { DiagnosticCard } from "./DiagnosticCard";
 import { FileDropzone } from "./FileDropzone";
@@ -101,6 +103,7 @@ export function NerdQxPanel() {
   const [peekText, setPeekText] = useState<string>("");
   const [asic, setAsic] = useState<AsicIdentity | null>(null);
   const [eraseAll, setEraseAll] = useState(false);
+  const [keepSettings, setKeepSettings] = useState(false);
 
   // Optional USB Wi-Fi & Stratum seeding (collapsed to 1 toggle row by default)
   const [seedNvs, setSeedNvs] = useState(false);
@@ -324,8 +327,10 @@ export function NerdQxPanel() {
         }
       }
 
-      // 3) Optionally splice NVS Wi-Fi & Stratum Pool config at 0x9000
-      if (!isStockChannel && seedNvs) {
+      // 3) Optionally keep existing NVS or splice NVS Wi-Fi & Stratum Pool config at 0x9000
+      if (keepSettings && !seedNvs && !eraseAll && segments.length === 1 && segments[0].address === 0x0) {
+        segments = sliceEsp32ImagePreservingNvs(segments[0].data, "nerdqx");
+      } else if (!isStockChannel && seedNvs) {
         const nvsCfg = buildNvsConfigFromForm();
         const nvsBytes = buildMujinaNvsPartition(nvsCfg);
         appendLog(`Seeding NVS (0x9000): ${summarizeNvsConfigRedacted(nvsCfg)}`);
@@ -581,11 +586,16 @@ export function NerdQxPanel() {
         <input
           type="checkbox"
           checked={eraseAll}
-          onChange={(e) => setEraseAll(e.target.checked)}
+          onChange={(e) => {
+            setEraseAll(e.target.checked);
+            if (e.target.checked) setKeepSettings(false);
+          }}
           disabled={isBusy}
         />
         Full chip erase before flashing (wipes saved settings; recommended if switching from stock)
       </label>
+
+      <BootModeGuide mode="esp32" />
 
       {peekText && (
         <pre className="terminal-box" style={{ height: 100, margin: 0 }}>
@@ -752,11 +762,32 @@ export function NerdQxPanel() {
             <input
               type="checkbox"
               checked={seedNvs}
-              onChange={(e) => setSeedNvs(e.target.checked)}
+              onChange={(e) => {
+                setSeedNvs(e.target.checked);
+                if (e.target.checked) setKeepSettings(false);
+              }}
               disabled={isBusy}
               style={{ width: 17, height: 17, accentColor: "var(--accent)" }}
             />
           </label>
+
+          {!seedNvs && !eraseAll && (
+            <label className="clean-toggle-row" style={{ marginTop: 8 }}>
+              <span style={{ fontSize: 13 }}>
+                Keep existing Wi-Fi &amp; pool settings (skip NVS partition)
+              </span>
+              <input
+                type="checkbox"
+                checked={keepSettings}
+                onChange={(e) => {
+                  setKeepSettings(e.target.checked);
+                  if (e.target.checked) setSeedNvs(false);
+                }}
+                disabled={isBusy}
+                style={{ width: 17, height: 17, accentColor: "var(--accent)" }}
+              />
+            </label>
+          )}
 
           {seedNvs && (
             <div className="clean-toggle-panel" style={{ marginTop: 8 }}>

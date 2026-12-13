@@ -6,6 +6,7 @@ const THEME_RGB: Record<FlasherTab, { main: string; soft: string }> = {
   bitaxe: { main: "255, 176, 0", soft: "253, 224, 71" },
   "nano3s-flash": { main: "0, 255, 136", soft: "110, 255, 185" },
   "nano3s-ble": { main: "0, 240, 255", soft: "103, 232, 249" },
+  stock: { main: "168, 85, 247", soft: "192, 132, 252" },
 };
 
 export function InteractiveBackdrop({ theme }: { theme: FlasherTab }) {

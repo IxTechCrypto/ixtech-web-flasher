@@ -160,8 +160,8 @@ describe("App Shell Platform Matrix, Navigation & PWA Prompt", () => {
 
     const shell = container.querySelector(".app-shell") as HTMLElement;
     expect(shell).toBeTruthy();
-    expect(shell.dataset.theme).toBe("nerdqx");
-    expect(screen.getByRole("heading", { name: "Flash NerdQX" })).toBeTruthy();
+    expect(shell.dataset.theme).toBe("nano3s-flash");
+    expect(screen.getByRole("heading", { name: "Flash Avalon Nano 3S" })).toBeTruthy();
 
     const tabsToVerify: Array<{
       tabName: RegExp;
@@ -169,9 +169,14 @@ describe("App Shell Platform Matrix, Navigation & PWA Prompt", () => {
       deckTitle: string;
     }> = [
       {
-        tabName: /Bitaxe \/ NerdQAxe\+\+/i,
+        tabName: /Hosted Mode/i,
         theme: "bitaxe",
         deckTitle: "Hosted Mode Flash",
+      },
+      {
+        tabName: /Stock Miners/i,
+        theme: "stock",
+        deckTitle: "Stock Miners",
       },
       {
         tabName: /Nano 3S Flash/i,
@@ -184,7 +189,7 @@ describe("App Shell Platform Matrix, Navigation & PWA Prompt", () => {
         deckTitle: "Nano 3S Bluetooth Wi-Fi",
       },
       {
-        tabName: /NerdQX/i,
+        tabName: /NerdQX Embedded/i,
         theme: "nerdqx",
         deckTitle: "Flash NerdQX",
       },
@@ -341,12 +346,12 @@ describe("App Shell Platform Matrix, Navigation & PWA Prompt", () => {
 });
 
 describe("Real On-Disk Public Assets & Firmware Binary Integrity Audit", () => {
-  it("verifies public/loaders/loader_spi_nand.bin exists, is 427000 bytes, and is not HTML", () => {
+  it("verifies public/loaders/loader_spi_nand.bin exists, is 180464 bytes (Kendryte v2), and is not HTML", () => {
     const loaderPath = resolve(PUBLIC_DIR, "loaders/loader_spi_nand.bin");
     expect(existsSync(loaderPath)).toBe(true);
 
     const bytes = new Uint8Array(readFileSync(loaderPath));
-    expect(bytes.length).toBe(427000);
+    expect(bytes.length).toBe(180464);
     expect(isHtmlFallback(bytes)).toBe(false);
   });
 

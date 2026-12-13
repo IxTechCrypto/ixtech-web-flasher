@@ -381,3 +381,177 @@ export function summarizeNvsConfigRedacted(cfg: MujinaNvsConfig): string {
   if (cfg.psuPreset !== undefined) parts.push(`psu_preset="${cfg.psuPreset}"`);
   return parts.length > 0 ? parts.join(", ") : "(empty NVS config)";
 }
+
+const NVS_PAGE_STATE_FULL = 0xfffffffc;
+
+/**
+ * Decode all active/full 4 KiB NVS v2 pages across every namespace (`main`, `mujina`, etc.).
+ */
+export function parseEspNvsAllNamespaces(
+  partition: Uint8Array
+): Record<string, Record<string, string | number>> {
+  const out: Record<string, Record<string, string | number>> = {};
+  const nsIdToName = new Map<number, string>();
+  const pageCount = Math.floor(partition.length / NVS_PAGE_SIZE);
+
+  for (let p = 0; p < pageCount; p++) {
+    const page = partition.subarray(p * NVS_PAGE_SIZE, (p + 1) * NVS_PAGE_SIZE);
+    const state = readU32LE(page, 0);
+    if (state !== NVS_PAGE_STATE_ACTIVE && state !== NVS_PAGE_STATE_FULL) continue;
+
+    for (let i = 0; i < NVS_MAX_ENTRIES; i++) {
+      if (getEntryState(page, i) !== NVS_ENTRY_STATE_WRITTEN) continue;
+      const item = page.subarray(
+        NVS_ENTRIES_OFFSET + i * NVS_ENTRY_SIZE,
+        NVS_ENTRIES_OFFSET + (i + 1) * NVS_ENTRY_SIZE
+      );
+      const nsIndex = item[0];
+      const type = item[1];
+      const span = Math.max(1, item[2]);
+      const keyBytes = item.subarray(8, 24);
+      const zero = keyBytes.indexOf(0);
+      const key = textDecoder.decode(keyBytes.subarray(0, zero === -1 ? keyBytes.length : zero));
+
+      if (nsIndex === 0 && type === NVS_TYPE_U8) {
+        const nsId = item[24];
+        nsIdToName.set(nsId, key);
+        if (!out[key]) out[key] = {};
+        continue;
+      }
+
+      const nsName = nsIdToName.get(nsIndex);
+      if (!nsName) {
+        i += span - 1;
+        continue;
+      }
+      if (!out[nsName]) out[nsName] = {};
+
+      if (type === NVS_TYPE_U8) {
+        out[nsName][key] = item[24];
+      } else if (type === NVS_TYPE_U16) {
+        out[nsName][key] = readU16LE(item, 24);
+      } else if (type === NVS_TYPE_SZ && span >= 2) {
+        const strLen = readU16LE(item, 24);
+        const dataOffset = NVS_ENTRIES_OFFSET + (i + 1) * NVS_ENTRY_SIZE;
+        const maxLen = Math.max(0, Math.min(strLen, (span - 1) * NVS_ENTRY_SIZE));
+        const raw = page.subarray(dataOffset, dataOffset + maxLen);
+        const nul = raw.indexOf(0);
+        out[nsName][key] = textDecoder.decode(raw.subarray(0, nul === -1 ? raw.length : nul));
+        i += span - 1;
+      } else if (span > 1) {
+        i += span - 1;
+      }
+    }
+  }
+
+  return out;
+}
+
+export interface DetectedBoardInfo {
+  family: "bitaxe" | "nerdaxe" | "bitforge" | "mujina";
+  suggestedModelId: string;
+  label: string;
+  boardVersion?: string;
+  deviceModel?: string;
+  asicModel?: string;
+  hostname?: string;
+}
+
+const BOARD_VERSION_MAP: Record<string, { family: DetectedBoardInfo["family"]; modelId: string; label: string }> = {
+  "102": { family: "bitaxe", modelId: "bitaxe-max", label: "Bitaxe Max (102)" },
+  "204": { family: "bitaxe", modelId: "bitaxe-ultra", label: "Bitaxe Ultra (204)" },
+  "401": { family: "bitaxe", modelId: "bitaxe-supra", label: "Bitaxe Supra (401)" },
+  "402": { family: "bitaxe", modelId: "bitaxe-supra", label: "Bitaxe Supra (402)" },
+  "601": { family: "bitaxe", modelId: "bitaxe-gamma", label: "Bitaxe Gamma (601)" },
+  "602": { family: "bitaxe", modelId: "bitaxe-gamma", label: "Bitaxe Gamma (602)" },
+  "650": { family: "bitaxe", modelId: "bitaxe-gamma-duo", label: "Bitaxe Gamma Duo (650)" },
+  "701": { family: "bitaxe", modelId: "bitaxe-supra-hex", label: "Bitaxe SupraHex (701)" },
+  "800": { family: "bitaxe", modelId: "bitaxe-gamma-turbo", label: "Bitaxe Gamma Turbo (800)" },
+  "900": { family: "bitaxe", modelId: "bitaxe-naja-duo", label: "Naja Duo (900)" },
+};
+
+/**
+ * Inspect decoded NVS namespaces (`main`, `mujina`) to identify the connected ESP32-S3 miner board.
+ */
+export function detectBoardFromNvs(partition: Uint8Array): DetectedBoardInfo | null {
+  const namespaces = parseEspNvsAllNamespaces(partition);
+  const main = namespaces.main ?? namespaces.nvs;
+  const mujina = namespaces.mujina;
+
+  if (main) {
+    const boardVersion = main.boardversion !== undefined ? String(main.boardversion).trim() : undefined;
+    const deviceModel = main.devicemodel !== undefined ? String(main.devicemodel).trim() : undefined;
+    const asicModel = main.asicmodel !== undefined ? String(main.asicmodel).trim() : undefined;
+    const hostname = main.hostname !== undefined ? String(main.hostname).trim() : undefined;
+
+    if (deviceModel) {
+      const lower = deviceModel.toLowerCase();
+      if (lower.includes("nerdqaxe++")) {
+        return { family: "nerdaxe", suggestedModelId: "nerdaxe-nerdqaxe-pp", label: deviceModel, boardVersion, deviceModel, asicModel, hostname };
+      }
+      if (lower.includes("nerdqaxe+")) {
+        return { family: "nerdaxe", suggestedModelId: "nerdaxe-nerdqaxe-p", label: deviceModel, boardVersion, deviceModel, asicModel, hostname };
+      }
+      if (lower.includes("nerdqx")) {
+        return { family: "nerdaxe", suggestedModelId: "nerdaxe-nerdqx", label: deviceModel, boardVersion, deviceModel, asicModel, hostname };
+      }
+      if (lower.includes("nerdoctaxe+")) {
+        return { family: "nerdaxe", suggestedModelId: "nerdaxe-nerdoctaxe-p", label: deviceModel, boardVersion, deviceModel, asicModel, hostname };
+      }
+      if (lower.includes("nerdoctaxe")) {
+        return { family: "nerdaxe", suggestedModelId: "nerdaxe-nerdoctaxe-gamma", label: deviceModel, boardVersion, deviceModel, asicModel, hostname };
+      }
+      if (lower.includes("nerdhaxe")) {
+        return { family: "nerdaxe", suggestedModelId: "nerdaxe-nerdhaxe-gamma", label: deviceModel, boardVersion, deviceModel, asicModel, hostname };
+      }
+      if (lower.includes("nerdeko")) {
+        return { family: "nerdaxe", suggestedModelId: "nerdaxe-nerdeko", label: deviceModel, boardVersion, deviceModel, asicModel, hostname };
+      }
+      if (lower.includes("nerdaxe gamma")) {
+        return { family: "nerdaxe", suggestedModelId: "nerdaxe-nerdaxe-gamma", label: deviceModel, boardVersion, deviceModel, asicModel, hostname };
+      }
+      if (lower.includes("nerdaxe")) {
+        return { family: "nerdaxe", suggestedModelId: "nerdaxe-nerdaxe", label: deviceModel, boardVersion, deviceModel, asicModel, hostname };
+      }
+      if (lower.includes("bitforge")) {
+        return { family: "bitforge", suggestedModelId: "bitforge-nano", label: deviceModel, boardVersion, deviceModel, asicModel, hostname };
+      }
+    }
+
+    if (boardVersion && BOARD_VERSION_MAP[boardVersion]) {
+      const mapped = BOARD_VERSION_MAP[boardVersion];
+      return {
+        family: mapped.family,
+        suggestedModelId: mapped.modelId,
+        label: mapped.label,
+        boardVersion,
+        deviceModel,
+        asicModel,
+        hostname,
+      };
+    }
+
+    if (boardVersion || deviceModel || asicModel) {
+      return {
+        family: "bitaxe",
+        suggestedModelId: "bitaxe-gamma",
+        label: deviceModel || `ESP-Miner (${boardVersion ?? asicModel})`,
+        boardVersion,
+        deviceModel,
+        asicModel,
+        hostname,
+      };
+    }
+  }
+
+  if (mujina) {
+    return {
+      family: "mujina",
+      suggestedModelId: "nerdqx",
+      label: "Mujina ESP32 (NerdQX Embedded)",
+      hostname: mujina.hostname !== undefined ? String(mujina.hostname) : undefined,
+    };
+  }
+
+  return null;
+}

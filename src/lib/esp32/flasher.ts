@@ -1,5 +1,7 @@
 import { ESPLoader, Transport } from "esptool-js";
 import { bytesToBinaryString, stripAnsi } from "./asic";
+import { detectBoardFromNvs, MUJINA_NVS_OFFSET, MUJINA_NVS_SIZE, type DetectedBoardInfo } from "./nvs";
+import { ESP_PART_SUBTYPE_NVS, ESP_PART_TYPE_DATA, parseEsp32PartitionTable } from "./partitionTable";
 
 export interface Esp32Segment {
   address: number;
@@ -235,6 +237,88 @@ export async function backupEsp32Flash(
     }
 
     return { data, chip };
+  } finally {
+    try {
+      await transport.disconnect();
+    } catch {
+      // ignore disconnect cleanup errors
+    }
+  }
+}
+
+/**
+ * Connect to an ESP32-S3 over Web Serial, read the partition table + NVS region,
+ * and identify the connected miner board without modifying flash.
+ */
+export async function detectConnectedEsp32Board(
+  port: SerialPort,
+  options: { baudrate?: number; onLog?: (line: string) => void } = {}
+): Promise<{
+  chip: string;
+  board: DetectedBoardInfo | null;
+  nvsOffset: number;
+  nvsSize: number;
+}> {
+  const log = options.onLog ?? (() => {});
+  const transport = new Transport(port, false);
+  const terminal = {
+    clean: () => {},
+    writeLine: (data: string) => log(data),
+    write: (data: string) => {
+      const trimmed = data.trimEnd();
+      if (trimmed) log(trimmed);
+    },
+  };
+
+  const loader = new ESPLoader({
+    transport,
+    baudrate: options.baudrate ?? 460800,
+    romBaudrate: 115200,
+    terminal,
+  });
+
+  try {
+    log("Connecting to ESP32-S3 to detect board...");
+    const chip = await loader.main();
+    log(`Detected chip: ${chip}`);
+
+    // Read 0x8000..0x18000 (partition table at 0x8000 + standard NVS at 0x9000..0xF000)
+    const probeBlock = await loader.readFlash(0x8000, 0x10000);
+    let nvsOffset = MUJINA_NVS_OFFSET;
+    let nvsSize = MUJINA_NVS_SIZE;
+    let nvsBytes = probeBlock.subarray(0x1000, 0x1000 + MUJINA_NVS_SIZE);
+
+    try {
+      // Build a synthetic 0x9001-byte buffer with 0xE9 magic at 0x0 and partition table at 0x8000
+      const synthetic = new Uint8Array(0x9001);
+      synthetic[0] = 0xe9;
+      synthetic.set(probeBlock.subarray(0, 0x1000), 0x8000);
+      const parts = parseEsp32PartitionTable(synthetic);
+      const nvsPart = parts.find(
+        (p) => p.type === ESP_PART_TYPE_DATA && p.subtype === ESP_PART_SUBTYPE_NVS
+      );
+      if (nvsPart) {
+        nvsOffset = nvsPart.offset;
+        nvsSize = nvsPart.size;
+        if (nvsOffset >= 0x8000 && nvsOffset + nvsSize <= 0x18000) {
+          nvsBytes = probeBlock.subarray(nvsOffset - 0x8000, nvsOffset - 0x8000 + nvsSize);
+        } else {
+          nvsBytes = await loader.readFlash(nvsOffset, nvsSize);
+        }
+      }
+    } catch {
+      // Fall back to standard 0x9000..0xF000 NVS window
+    }
+
+    const board = detectBoardFromNvs(nvsBytes);
+    if (board) {
+      log(`Identified board from NVS: ${board.label}`);
+    } else {
+      log("No existing miner NVS metadata found (blank or custom flash).");
+    }
+
+    await loader.hardReset();
+    return { chip, board, nvsOffset, nvsSize };
   } finally {
     try {
       await transport.disconnect();

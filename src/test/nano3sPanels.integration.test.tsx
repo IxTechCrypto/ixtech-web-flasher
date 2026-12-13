@@ -520,7 +520,7 @@ describe("Nano 3S Flash & BLE Full Integration Suite", () => {
     fireEvent.click(flashBtn);
 
     await waitFor(() => {
-      expect(screen.getByText(/Nano 3S Flash Complete!/i)).toBeTruthy();
+      expect(screen.getByText(/Nano 3S Flash Complete/i)).toBeTruthy();
     });
 
     expect(recorder.stageTransitions).toEqual(["brom", "uboot"]);

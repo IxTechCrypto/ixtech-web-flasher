@@ -72,6 +72,17 @@ export const KNOWN_IMAGES: KnownImageEntry[] = [
   },
 ];
 
+export interface Nano3sReleaseOption {
+  tag: string;
+  name: string;
+  prerelease: boolean;
+  kdimgUrl: string | null;
+  kdimgName: string | null;
+  sha256?: string;
+  sizeBytes?: number;
+  htmlUrl: string;
+}
+
 export interface LatestNano3sRelease {
   tag: string;
   releaseName: string;
@@ -79,6 +90,7 @@ export interface LatestNano3sRelease {
   kdimgName: string | null;
   htmlUrl: string;
   digests: KnownImageEntry[];
+  releases: Nano3sReleaseOption[];
 }
 
 export const FALLBACK_NANO3S_RELEASE: LatestNano3sRelease = {
@@ -89,6 +101,19 @@ export const FALLBACK_NANO3S_RELEASE: LatestNano3sRelease = {
   kdimgName: "nano-mujina-v5.3.0-release.kdimg",
   htmlUrl: "https://github.com/IxTechCrypto/mujina/releases/tag/v5.3.0",
   digests: [],
+  releases: [
+    {
+      tag: "v5.3.0",
+      name: "Mujina v5.3.0",
+      prerelease: false,
+      kdimgUrl:
+        "https://github.com/IxTechCrypto/mujina/releases/download/v5.3.0/nano-mujina-v5.3.0-release.kdimg",
+      kdimgName: "nano-mujina-v5.3.0-release.kdimg",
+      sha256: "72af3d32a517191dd2fdaf35e508793090caff073a8206c7af3ec0251568a3f3",
+      sizeBytes: 129248512,
+      htmlUrl: "https://github.com/IxTechCrypto/mujina/releases/tag/v5.3.0",
+    },
+  ],
 };
 
 /**
@@ -111,11 +136,13 @@ export async function fetchGithubNano3sReleases(): Promise<LatestNano3sRelease> 
     if (!resp.ok) return FALLBACK_NANO3S_RELEASE;
     const releases = (await resp.json()) as Array<{
       draft?: boolean;
+      prerelease?: boolean;
       tag_name?: string;
       name?: string;
       html_url?: string;
       assets?: Array<{
         name?: string;
+        size?: number;
         browser_download_url?: string;
         digest?: string | null;
       }>;
@@ -124,6 +151,7 @@ export async function fetchGithubNano3sReleases(): Promise<LatestNano3sRelease> 
     if (!Array.isArray(releases)) return FALLBACK_NANO3S_RELEASE;
 
     const digests: KnownImageEntry[] = [];
+    const releaseOptions: Nano3sReleaseOption[] = [];
     let latest: LatestNano3sRelease | null = null;
 
     for (const rel of releases) {
@@ -133,15 +161,19 @@ export async function fetchGithubNano3sReleases(): Promise<LatestNano3sRelease> 
 
       let kdimgUrl: string | null = null;
       let kdimgName: string | null = null;
+      let sha256: string | undefined;
+      let sizeBytes: number | undefined;
 
       for (const asset of rel.assets ?? []) {
         const name = asset.name ?? "";
+        const digest = asset.digest ?? "";
+        const m = digest.match(/^sha256:([0-9a-fA-F]{64})$/);
         if (name.endsWith(".kdimg") && !kdimgUrl) {
           kdimgUrl = asset.browser_download_url ?? null;
           kdimgName = name;
+          sizeBytes = typeof asset.size === "number" ? asset.size : undefined;
+          if (m) sha256 = m[1].toLowerCase();
         }
-        const digest = asset.digest ?? "";
-        const m = digest.match(/^sha256:([0-9a-fA-F]{64})$/);
         if (m && name.endsWith(".kdimg")) {
           digests.push({
             sha256: m[1].toLowerCase(),
@@ -151,7 +183,20 @@ export async function fetchGithubNano3sReleases(): Promise<LatestNano3sRelease> 
         }
       }
 
-      if (!latest && kdimgUrl) {
+      if (kdimgUrl) {
+        releaseOptions.push({
+          tag,
+          name: rel.name || tag,
+          prerelease: Boolean(rel.prerelease),
+          kdimgUrl,
+          kdimgName,
+          sha256,
+          sizeBytes,
+          htmlUrl: rel.html_url || FALLBACK_NANO3S_RELEASE.htmlUrl,
+        });
+      }
+
+      if (!latest && kdimgUrl && !rel.prerelease) {
         latest = {
           tag,
           releaseName: rel.name || tag,
@@ -159,15 +204,21 @@ export async function fetchGithubNano3sReleases(): Promise<LatestNano3sRelease> 
           kdimgName,
           htmlUrl: rel.html_url || FALLBACK_NANO3S_RELEASE.htmlUrl,
           digests,
+          releases: releaseOptions,
         };
       }
     }
 
     if (latest) {
       latest.digests = digests;
+      latest.releases = releaseOptions;
       return latest;
     }
-    return { ...FALLBACK_NANO3S_RELEASE, digests };
+    return {
+      ...FALLBACK_NANO3S_RELEASE,
+      digests,
+      releases: releaseOptions.length > 0 ? releaseOptions : FALLBACK_NANO3S_RELEASE.releases,
+    };
   } catch {
     return FALLBACK_NANO3S_RELEASE;
   }

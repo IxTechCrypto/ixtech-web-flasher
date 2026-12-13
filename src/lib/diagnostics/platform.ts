@@ -22,7 +22,7 @@ export interface PlatformReport {
   hasUsb: boolean;
   hasBle: boolean;
   allDesktopApisReady: boolean;
-  recommendedTab: "nerdqx" | "bitaxe" | "nano3s-flash" | "nano3s-ble";
+  recommendedTab: "nano3s-flash" | "nano3s-ble" | "bitaxe" | "nerdqx" | "stock";
   headline: string;
   guidance: string;
   showCopyDesktopLink: boolean;
@@ -162,7 +162,7 @@ export function analyzePlatform(input?: PlatformInput): PlatformReport {
       hasUsb,
       hasBle,
       allDesktopApisReady,
-      recommendedTab: "nerdqx",
+      recommendedTab: "nano3s-flash",
       headline: "HTTPS Required for WebSerial, WebUSB & Web Bluetooth",
       guidance:
         "Chrome disables hardware APIs on plain http:// LAN URLs. Open the HTTPS deployment (https://flash.ixtech.xyz) or http://localhost to flash NerdQX, Bitaxe, and Nano 3S.",
@@ -181,7 +181,7 @@ export function analyzePlatform(input?: PlatformInput): PlatformReport {
       hasUsb,
       hasBle,
       allDesktopApisReady,
-      recommendedTab: "nerdqx",
+      recommendedTab: "nano3s-flash",
       headline: "Switch to Chrome, Edge, or Brave for USB Flashing",
       guidance:
         "This browser is missing Web Serial or WebUSB support (Firefox and Safari do not implement them). Open this page in desktop Chrome, Edge, or Brave to flash miners over USB.",
@@ -199,7 +199,7 @@ export function analyzePlatform(input?: PlatformInput): PlatformReport {
     hasUsb,
     hasBle,
     allDesktopApisReady,
-    recommendedTab: "nerdqx",
+    recommendedTab: "nano3s-flash",
     headline: "Desktop Browser Ready for All Miners",
     guidance: hasBle
       ? "Web Serial, WebUSB, and Web Bluetooth are all available."

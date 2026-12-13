@@ -16,11 +16,13 @@ import {
   Nano3sBleSvg,
   Nano3sSvg,
   NerdQxSvg,
+  StockMinerSvg,
 } from "./components/HardwareArt";
 import { InteractiveBackdrop } from "./components/InteractiveBackdrop";
 import { Nano3sBlePanel } from "./components/Nano3sBlePanel";
 import { Nano3sFlashPanel } from "./components/Nano3sFlashPanel";
 import { NerdQxPanel } from "./components/NerdQxPanel";
+import { StockMinersPanel } from "./components/StockMinersPanel";
 import { analyzePlatform } from "./lib/diagnostics/platform";
 import {
   registerPwaServiceWorker,
@@ -28,7 +30,7 @@ import {
   type PwaStatus,
 } from "./lib/pwa/registerSw";
 
-export type FlasherTab = "nerdqx" | "bitaxe" | "nano3s-flash" | "nano3s-ble";
+export type FlasherTab = "nano3s-flash" | "nano3s-ble" | "bitaxe" | "nerdqx" | "stock";
 
 export default function App() {
   const platform = useMemo(() => analyzePlatform(), []);
@@ -230,48 +232,6 @@ export default function App() {
           <nav className="hw-tabs" role="tablist" aria-label="Hardware target">
             <button
               role="tab"
-              aria-selected={tab === "nerdqx"}
-              className={`hw-tab ${tab === "nerdqx" ? "active" : ""}`}
-              onClick={() => setTab("nerdqx")}
-            >
-              <ChamferBorder
-                large={12}
-                small={6}
-                stroke={tab === "nerdqx" ? "var(--accent)" : "rgba(148, 163, 184, 0.26)"}
-                strokeWidth={tab === "nerdqx" ? 1.75 : 1.15}
-              />
-              <div className="hw-tab-thumb">
-                <NerdQxSvg size={32} />
-              </div>
-              <div className="hw-tab-body">
-                <div className="hw-tab-title">NerdQX</div>
-                <div className="hw-tab-sub">Embedded Mode • USB-C</div>
-              </div>
-            </button>
-
-            <button
-              role="tab"
-              aria-selected={tab === "bitaxe"}
-              className={`hw-tab ${tab === "bitaxe" ? "active" : ""}`}
-              onClick={() => setTab("bitaxe")}
-            >
-              <ChamferBorder
-                large={12}
-                small={6}
-                stroke={tab === "bitaxe" ? "var(--accent)" : "rgba(148, 163, 184, 0.26)"}
-                strokeWidth={tab === "bitaxe" ? 1.75 : 1.15}
-              />
-              <div className="hw-tab-thumb">
-                <BitaxeSvg size={32} />
-              </div>
-              <div className="hw-tab-body">
-                <div className="hw-tab-title">Bitaxe / NerdQAxe++</div>
-                <div className="hw-tab-sub">Hosted Mode • USB-C</div>
-              </div>
-            </button>
-
-            <button
-              role="tab"
               aria-selected={tab === "nano3s-flash"}
               className={`hw-tab ${tab === "nano3s-flash" ? "active" : ""}`}
               onClick={() => setTab("nano3s-flash")}
@@ -311,20 +271,84 @@ export default function App() {
                 <div className="hw-tab-sub">Embedded Wi-Fi • BLE</div>
               </div>
             </button>
+
+            <button
+              role="tab"
+              aria-selected={tab === "bitaxe"}
+              className={`hw-tab ${tab === "bitaxe" ? "active" : ""}`}
+              onClick={() => setTab("bitaxe")}
+            >
+              <ChamferBorder
+                large={12}
+                small={6}
+                stroke={tab === "bitaxe" ? "var(--accent)" : "rgba(148, 163, 184, 0.26)"}
+                strokeWidth={tab === "bitaxe" ? 1.75 : 1.15}
+              />
+              <div className="hw-tab-thumb">
+                <BitaxeSvg size={32} />
+              </div>
+              <div className="hw-tab-body">
+                <div className="hw-tab-title">Hosted Mode</div>
+                <div className="hw-tab-sub">Bitaxe • QAxe++ • NerdQX</div>
+              </div>
+            </button>
+
+            <button
+              role="tab"
+              aria-selected={tab === "nerdqx"}
+              className={`hw-tab ${tab === "nerdqx" ? "active" : ""}`}
+              onClick={() => setTab("nerdqx")}
+            >
+              <ChamferBorder
+                large={12}
+                small={6}
+                stroke={tab === "nerdqx" ? "var(--accent)" : "rgba(148, 163, 184, 0.26)"}
+                strokeWidth={tab === "nerdqx" ? 1.75 : 1.15}
+              />
+              <div className="hw-tab-thumb">
+                <NerdQxSvg size={32} />
+              </div>
+              <div className="hw-tab-body">
+                <div className="hw-tab-title">NerdQX Embedded</div>
+                <div className="hw-tab-sub">Embedded Mode • USB-C</div>
+              </div>
+            </button>
+
+            <button
+              role="tab"
+              aria-selected={tab === "stock"}
+              className={`hw-tab ${tab === "stock" ? "active" : ""}`}
+              onClick={() => setTab("stock")}
+            >
+              <ChamferBorder
+                large={12}
+                small={6}
+                stroke={tab === "stock" ? "var(--accent)" : "rgba(148, 163, 184, 0.26)"}
+                strokeWidth={tab === "stock" ? 1.75 : 1.15}
+              />
+              <div className="hw-tab-thumb">
+                <StockMinerSvg size={32} />
+              </div>
+              <div className="hw-tab-body">
+                <div className="hw-tab-title">Stock Miners</div>
+                <div className="hw-tab-sub">All Stock Boards • USB-C</div>
+              </div>
+            </button>
           </nav>
 
           <main key={tab} className="optic-switch">
-            {tab === "nerdqx" && <NerdQxPanel />}
-            {tab === "bitaxe" && <BitaxePanel />}
             {tab === "nano3s-flash" && (
               <Nano3sFlashPanel onOpenBle={() => setTab("nano3s-ble")} />
             )}
             {tab === "nano3s-ble" && <Nano3sBlePanel />}
+            {tab === "bitaxe" && <BitaxePanel onOpenStock={() => setTab("stock")} />}
+            {tab === "nerdqx" && <NerdQxPanel />}
+            {tab === "stock" && <StockMinersPanel />}
           </main>
 
           <footer className="footer">
             <CheckCircle2 size={12} style={{ verticalAlign: "middle", marginRight: 6 }} />
-            Runs 100% locally in your browser • No firmware uploaded to any server • Mujina Open-Source Ecosystem
+            Don&apos;t Trust, Verify • Runs 100% locally on GitHub Pages • Direct upstream GitHub SHA-256 verification
           </footer>
         </div>
       </div>

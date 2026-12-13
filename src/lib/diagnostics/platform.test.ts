@@ -83,7 +83,7 @@ describe("analyzePlatform", () => {
     expect(report.os).toBe("windows");
     expect(report.isMobile).toBe(false);
     expect(report.allDesktopApisReady).toBe(true);
-    expect(report.recommendedTab).toBe("nerdqx");
+    expect(report.recommendedTab).toBe("nano3s-flash");
     expect(report.showCopyDesktopLink).toBe(false);
   });
 

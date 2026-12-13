@@ -4,6 +4,7 @@ import {
   CloudDownload,
   Download,
   ExternalLink,
+  HardDriveDownload,
   ShieldCheck,
   Usb,
   Zap,
@@ -29,6 +30,7 @@ import {
   type Nano3sImageRole,
 } from "../lib/k230/knownImages";
 import {
+  backupNano3sSpiNand,
   bootK230Loader,
   detectK230Stage,
   flashKdimgUboot,
@@ -36,6 +38,7 @@ import {
   K230_VID,
   waitForUbootDevice,
 } from "../lib/k230/protocol";
+import { BootModeGuide } from "./BootModeGuide";
 import { CommandDeck } from "./CommandDeck";
 import { DiagnosticCard } from "./DiagnosticCard";
 import { FileDropzone } from "./FileDropzone";
@@ -48,6 +51,9 @@ interface Props {
 export function Nano3sFlashPanel({ onOpenBle }: Props) {
   const [role, setRole] = useState<Nano3sImageRole>("mujina");
   const [release, setRelease] = useState<LatestNano3sRelease>(FALLBACK_NANO3S_RELEASE);
+  const [selectedTag, setSelectedTag] = useState<string>(FALLBACK_NANO3S_RELEASE.tag);
+  const [showPrereleases, setShowPrereleases] = useState(false);
+  const [backupSha256, setBackupSha256] = useState<string | null>(null);
   const [manifestEntries, setManifestEntries] = useState<FirmwareManifestEntry[]>(() =>
     getEntriesForTarget(DEFAULT_FIRMWARE_MANIFEST, "nano3s")
   );
@@ -74,7 +80,10 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
   const [logs, setLogs] = useState<string[]>([]);
 
   useEffect(() => {
-    fetchGithubNano3sReleases().then(setRelease);
+    fetchGithubNano3sReleases().then((rel) => {
+      setRelease(rel);
+      setSelectedTag(rel.tag);
+    });
     loadFirmwareManifest().then((m) => {
       const entries = getEntriesForTarget(m, "nano3s");
       if (entries.length > 0) setManifestEntries(entries);
@@ -167,10 +176,17 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
     if (!file || !kdimgInfo) return;
     setAwaitingUbootReconnect(false);
     appendLog("K230 U-Boot stage ready. Starting SPI NAND erase & write...");
-    await flashKdimgUboot(ubootDevice, file, kdimgInfo, appendLog, (pct, partName) => {
-      setFlashPct(pct);
-      setFlashLabel(`Writing ${partName} (${pct}%)`);
-    });
+    await flashKdimgUboot(
+      ubootDevice,
+      file,
+      kdimgInfo,
+      appendLog,
+      (pct, partName) => {
+        setFlashPct(pct);
+        setFlashLabel(`Writing ${partName} (${pct}%)`);
+      },
+      { verifyAfterWrite: true }
+    );
     setFlashPct(100);
     setFlashLabel("Complete");
     setFlashDone(true);
@@ -249,6 +265,67 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
     }
   };
 
+  const availableReleases = release.releases.filter((r) => showPrereleases || !r.prerelease);
+  const selectedRelease =
+    availableReleases.find((r) => r.tag === selectedTag) ?? availableReleases[0] ?? null;
+
+  const backupFactoryNand = async () => {
+    if (!navigator.usb || isBusy) return;
+    setIsBusy(true);
+    setDiag(null);
+    setBackupSha256(null);
+    setFlashPct(0);
+    setFlashLabel("Connecting for 256 MiB backup...");
+    try {
+      const device = await navigator.usb.requestDevice({
+        filters: [{ vendorId: K230_VID, productId: K230_PID }],
+      });
+      if (!device.opened) await device.open();
+      if (!device.configuration) await device.selectConfiguration(1);
+      let ubootDev: USBDevice | null = device;
+      const stage = await detectK230Stage(device);
+      if (stage === "brom") {
+        const loaderResp = await fetch("./loaders/loader_spi_nand.bin");
+        if (!loaderResp.ok) throw new Error("Failed to load bundled /loaders/loader_spi_nand.bin.");
+        const loaderBytes = new Uint8Array(await loaderResp.arrayBuffer());
+        await bootK230Loader(device, loaderBytes, appendLog, (pct) => {
+          setFlashPct(Math.round(pct * 0.1));
+          setFlashLabel(`Uploading v2 loader (${pct}%)`);
+        });
+        ubootDev = await waitForUbootDevice(6000);
+        if (!ubootDev) {
+          throw new Error("K230 rebooted into U-Boot stage. Click Backup Factory NAND again to read.");
+        }
+      } else if (stage !== "uboot") {
+        throw new Error("K230 did not respond. Re-enter USB burn mode.");
+      }
+
+      const res = await backupNano3sSpiNand(ubootDev, {
+        onLog: appendLog,
+        onProgress: (pct, label) => {
+          setFlashPct(pct);
+          setFlashLabel(label);
+        },
+        verifyOnDevice: true,
+      });
+
+      const url = URL.createObjectURL(res.blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `nano3s-spi-nand-backup-${Date.now()}.bin`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setBackupSha256(res.sha256);
+    } catch (err) {
+      setDiag(translateHardwareError(err, "k230-webusb"));
+      appendLog(`ERROR: ${(err as Error).message}`);
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
   const imageValid =
     Boolean(file) &&
     Boolean(kdimgInfo) &&
@@ -307,6 +384,18 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
           </button>
         )}
       </div>
+
+      <label className="clean-toggle-row" style={{ margin: 0 }}>
+        <input
+          type="checkbox"
+          checked={showPrereleases}
+          onChange={(e) => setShowPrereleases(e.target.checked)}
+          disabled={isBusy}
+        />
+        <span>Show prerelease / beta Nano 3S releases</span>
+      </label>
+
+      <BootModeGuide mode="nano3s" />
 
       {kdimgInfo && (
         <div style={{ maxHeight: 190, overflowY: "auto" }}>
@@ -378,11 +467,52 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
           </button>
         </div>
 
-        {role === "mujina" && release.kdimgUrl && (
-          <a className="btn btn-sm" href={release.kdimgUrl} target="_blank" rel="noreferrer">
-            <Download size={14} />
-            Get {release.tag} .kdimg
-          </a>
+        {role === "mujina" && (selectedRelease?.kdimgUrl ?? release.kdimgUrl) && (
+          <div className="row-wrap" style={{ gap: 8 }}>
+            {availableReleases.length > 1 && (
+              <select
+                className="select"
+                aria-label="Mujina Nano 3S release version"
+                value={selectedRelease?.tag ?? release.tag}
+                onChange={(e) => setSelectedTag(e.target.value)}
+                disabled={isBusy}
+                style={{ width: "auto", minWidth: 110 }}
+              >
+                {availableReleases.map((r) => (
+                  <option key={r.tag} value={r.tag}>
+                    {r.tag}
+                    {r.prerelease ? " (Beta)" : ""}
+                  </option>
+                ))}
+              </select>
+            )}
+            <a
+              className="btn btn-sm"
+              href={selectedRelease?.kdimgUrl ?? release.kdimgUrl ?? "#"}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <Download size={14} />
+              Get {selectedRelease?.tag ?? release.tag} .kdimg
+            </a>
+          </div>
+        )}
+      </div>
+
+      <div className="row-wrap" style={{ justifyContent: "space-between", gap: 8 }}>
+        <button
+          type="button"
+          className="btn btn-sm"
+          onClick={() => void backupFactoryNand()}
+          disabled={isBusy}
+        >
+          <HardDriveDownload size={13} />
+          Backup Factory NAND (256 MiB, Optional)
+        </button>
+        {backupSha256 && (
+          <span className="code-inline" style={{ color: "var(--green-bright)" }}>
+            Backup SHA-256: {backupSha256.slice(0, 14)}…
+          </span>
         )}
       </div>
 
@@ -543,11 +673,13 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
         <div className="alert success">
           <div className="row-wrap" style={{ gap: 8 }}>
             <CheckCircle2 size={16} />
-            <strong>Nano 3S Flash Complete!</strong>
+            <strong>Nano 3S Flash Complete &amp; Verified!</strong>
           </div>
-          <div style={{ fontSize: 12.5, opacity: 0.92 }}>
-            Unplug 28V power and USB-A cable, plug your Wi-Fi USB dongle back in, and power on.
-          </div>
+          <ol style={{ margin: "4px 0 6px", paddingLeft: 18, fontSize: 12.5, opacity: 0.94 }}>
+            <li>Unplug 28V power, then remove the USB-A cable.</li>
+            <li>Re-insert the Wi-Fi dongle into that port and power back on.</li>
+            <li>Set up Wi-Fi via Bluetooth below.</li>
+          </ol>
           <div style={{ marginTop: 4 }}>
             <button type="button" className="btn btn-sm btn-success" onClick={onOpenBle}>
               <Bluetooth size={14} />

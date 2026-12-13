@@ -266,3 +266,23 @@ export function Nano3sBleSvg({ size = 128, status = "idle" }: ArtProps) {
     </svg>
   );
 }
+
+export function StockMinerSvg({ size = 148, status = "idle" }: { size?: number; status?: HardwareStatus }) {
+  const c = status === "error" || status === "blocked" ? "#ef4444" : status === "complete" ? "#34d399" : "#a855f7";
+  return (
+    <svg width={size} height={size} viewBox="0 0 180 180" fill="none" aria-hidden="true">
+      <rect x="30" y="30" width="120" height="120" rx="14" fill="#0d1322" stroke={c} strokeWidth="2" />
+      <rect x="44" y="44" width="92" height="92" rx="8" fill="#131c31" stroke="#334155" strokeWidth="1.2" />
+      <rect x="66" y="66" width="48" height="48" rx="6" fill="#080c16" stroke={c} strokeWidth="1.8" />
+      <rect x="78" y="78" width="24" height="24" rx="3" fill={c} fillOpacity={0.22} stroke={c} strokeWidth="1.2" />
+      <line x1="90" y1="44" x2="90" y2="66" stroke={c} strokeWidth="1.4" opacity={0.7} />
+      <line x1="90" y1="114" x2="90" y2="136" stroke={c} strokeWidth="1.4" opacity={0.7} />
+      <line x1="44" y1="90" x2="66" y2="90" stroke={c} strokeWidth="1.4" opacity={0.7} />
+      <line x1="114" y1="90" x2="136" y2="90" stroke={c} strokeWidth="1.4" opacity={0.7} />
+      <circle cx="40" cy="40" r="3" fill="#475569" />
+      <circle cx="140" cy="40" r="3" fill="#475569" />
+      <circle cx="40" cy="140" r="3" fill="#475569" />
+      <circle cx="140" cy="140" r="3" fill="#475569" />
+    </svg>
+  );
+}

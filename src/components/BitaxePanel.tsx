@@ -28,6 +28,7 @@ import {
   peekSerialConsole,
   type BackupEsp32Preset,
 } from "../lib/esp32/flasher";
+import { sliceEsp32ImagePreservingNvs } from "../lib/esp32/partitionTable";
 import {
   DEFAULT_FIRMWARE_MANIFEST,
   fetchFirmwareBinary,
@@ -42,6 +43,7 @@ import {
   type FirmwareManifestEntry,
   type FirmwareTarget,
 } from "../lib/firmware/manifest";
+import { BootModeGuide } from "./BootModeGuide";
 import { CommandDeck } from "./CommandDeck";
 import { DiagnosticCard } from "./DiagnosticCard";
 import { FileDropzone } from "./FileDropzone";
@@ -79,7 +81,7 @@ function triggerBlobDownload(data: Uint8Array, filename: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function BitaxePanel() {
+export function BitaxePanel({ onOpenStock }: { onOpenStock?: () => void } = {}) {
   const [model, setModel] = useState<BitaxeHardwareModel>("gamma");
   const [manifest, setManifest] = useState<FirmwareManifest>(DEFAULT_FIRMWARE_MANIFEST);
   const [selection, setSelection] = useState<string>("bitaxe-gamma-rhapd");
@@ -99,6 +101,7 @@ export function BitaxePanel() {
   const [asic, setAsic] = useState<AsicIdentity | null>(null);
   const [peekDone, setPeekDone] = useState(false);
   const [confirmQuiet, setConfirmQuiet] = useState(false);
+  const [keepSettings, setKeepSettings] = useState(false);
 
   const [elfError, setElfError] = useState<string | null>(null);
   const [elfCmd, setElfCmd] = useState<string | null>(null);
@@ -323,9 +326,13 @@ export function BitaxePanel() {
       if (!payload) return;
 
       setProgressLabel(`Flashing ${payload.name}...`);
+      const segments =
+        keepSettings && offset === 0x0
+          ? sliceEsp32ImagePreservingNvs(payload.data, model)
+          : [{ address: offset, data: payload.data, name: payload.name }];
       await flashEsp32Segments(
         port,
-        [{ address: offset, data: payload.data, name: payload.name }],
+        segments,
         {
           onLog: appendLog,
           onProgress: (pct, name) => {
@@ -408,6 +415,27 @@ export function BitaxePanel() {
     </div>
   );
 
+  const benchToolsWithGuide = (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      {benchTools}
+      <label className="clean-toggle-row" style={{ margin: 0 }}>
+        <input
+          type="checkbox"
+          checked={keepSettings}
+          onChange={(e) => setKeepSettings(e.target.checked)}
+          disabled={isBusy}
+        />
+        <span>Keep existing Wi-Fi &amp; pool settings (skip NVS when flashing full 0x0 images)</span>
+      </label>
+      {onOpenStock && (
+        <button type="button" className="btn btn-sm" style={{ alignSelf: "flex-start" }} onClick={onOpenStock}>
+          Looking for Stock AxeOS / Nerd*OS? Open Stock Miners →
+        </button>
+      )}
+      <BootModeGuide mode="esp32" />
+    </div>
+  );
+
   return (
     <CommandDeck
       title="Hosted Mode Flash"
@@ -428,7 +456,7 @@ export function BitaxePanel() {
         )
       }
       toolsLabel="Backup & Port"
-      toolsContent={benchTools}
+      toolsContent={benchToolsWithGuide}
       logs={logs}
       onClearLogs={() => setLogs([])}
       serialPort={port}
