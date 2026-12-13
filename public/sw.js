@@ -1,6 +1,6 @@
 /* Mujina Web Flasher — Offline Bench Flashing Service Worker */
 
-const CACHE_VERSION = "mujina-flasher-v1";
+const CACHE_VERSION = "mujina-flasher-v2";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const FIRMWARE_CACHE = `${CACHE_VERSION}-firmware`;
 const MAX_CACHE_BYTES = 32 * 1024 * 1024; // 32 MiB cap so large .kdimg files don't blow storage quota
@@ -37,11 +37,7 @@ function isBinaryAssetPath(relPath) {
 }
 
 function isCacheFirstPath(relPath) {
-  return (
-    relPath.startsWith("loaders/") ||
-    relPath.startsWith("icons/") ||
-    (relPath.startsWith("firmware/") && relPath.endsWith(".bin"))
-  );
+  return relPath.startsWith("icons/");
 }
 
 function isDevPath(pathname) {
@@ -165,10 +161,15 @@ async function handleCacheFirst(request, relPath) {
 }
 
 async function handleNetworkFirst(request, relPath) {
-  const cacheName = relPath === "firmware/manifest.json" ? FIRMWARE_CACHE : STATIC_CACHE;
+  const isFirmwareOrLoader =
+    relPath.startsWith("firmware/") || relPath.startsWith("loaders/");
+  const cacheName = isFirmwareOrLoader ? FIRMWARE_CACHE : STATIC_CACHE;
 
   try {
-    const response = await fetch(request);
+    const response = await fetch(
+      request,
+      isFirmwareOrLoader ? { cache: "no-cache" } : undefined,
+    );
     await safeCachePut(cacheName, request, response.clone(), relPath);
     return response;
   } catch {

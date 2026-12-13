@@ -96,15 +96,15 @@ export const DEFAULT_FIRMWARE_MANIFEST: FirmwareManifest = {
       id: "nerdqx-mujina-esp32",
       target: "nerdqx",
       channel: "mujina",
-      version: "0.1.0",
-      label: "mujina-esp32 Standalone",
+      version: "5.3.1",
+      label: "mujina-esp32 v5.3.1 (IxTech)",
       description:
         "Standalone Mujina firmware for NerdQX (ESP32-S3 merged 16 MB image, unpadded).",
       url: "./firmware/mujina-nerdqx-merged.bin",
       fallbackReleaseUrl: "https://github.com/IxTechCrypto/mujina-nerdqx/releases",
       sha256:
-        "dc81048606b7dd48decbe35ded427db7d23ca3517057b4ecea418b363a97a399",
-      sizeBytes: 3066992,
+        "6bf3d7832e535320af14bec71d5ec51f199d2ddd8f2b37521587cf0ec6763808",
+      sizeBytes: 3068960,
       flashOffset: 0x0,
       recommended: true,
     },
@@ -385,7 +385,12 @@ export async function loadFirmwareManifest(
     manifestUrl ?? getEnvManifestUrl() ?? "./firmware/manifest.json";
 
   try {
-    const resp = await fetchImpl(resolvedUrl);
+    const isRelativeOrSameOrigin =
+      resolvedUrl.startsWith("./") || resolvedUrl.startsWith("/");
+    const resp = await fetchImpl(
+      resolvedUrl,
+      isRelativeOrSameOrigin ? { cache: "no-cache" } : undefined
+    );
     if (!resp.ok) {
       return DEFAULT_FIRMWARE_MANIFEST;
     }
@@ -586,7 +591,12 @@ export async function fetchFirmwareBinary(
 
   let response: Response;
   try {
-    response = await fetchImpl(entry.url);
+    const isRelativeOrSameOrigin =
+      entry.url.startsWith("./") || entry.url.startsWith("/");
+    response = await fetchImpl(
+      entry.url,
+      isRelativeOrSameOrigin ? { cache: "no-cache" } : undefined
+    );
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
     throw new FirmwareUnavailableError(
