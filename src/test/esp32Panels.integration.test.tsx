@@ -535,26 +535,23 @@ describe("ESP32 Panels Full End-to-End Integration Suite", () => {
     expect(mockWriteFlash.mock.calls[0][0].eraseAll).toBe(true);
   });
 
-  it("5. NerdQX — Custom Local .bin, Raw ELF Safety Rejection, Multi-Segment, & Stock ESP-Miner-NerdQAxe+ Attribution/Fallback", async () => {
+  it("5. NerdQX — Custom Local .bin, Raw ELF Safety Rejection, Multi-Segment, & Stock Miners Handoff", async () => {
     const user = userEvent.setup({ applyAccept: false });
     setupManifestAndBinaryFetch({ stockHtmlFallback: true });
     const serialHandle = createMockSerialPort();
     setNavigatorSerial(vi.fn(async () => serialHandle.port));
+    const onOpenStock = vi.fn();
 
-    const { container } = render(<NerdQxPanel />);
+    const { container } = render(<NerdQxPanel onOpenStock={onOpenStock} />);
 
-    // 1) Stock ESP-Miner-NerdQAxe+ (shufps / Pmaxsd) links & HTML fallback
+    // 1) Stock entries are NOT shown in NerdQX Embedded; Stock Miners button is in Backup & Advanced
     const fwSelect = screen.getByLabelText("Firmware") as HTMLSelectElement;
-    await user.selectOptions(fwSelect, "nerdqx-stock-esp-miner");
-    expect(screen.getByText(/shufps\/ESP-Miner-NerdQAxePlus \(Pmaxsd\)/i)).toBeTruthy();
-    expect(screen.getByText(/Nerd\*axe Web Flasher/i)).toBeTruthy();
-    await user.click(
-      screen.getByRole("button", { name: /Connect & Flash Stock ESP-Miner-NerdQAxe\+/i })
-    );
+    expect(fwSelect.querySelector('option[value="nerdqx-stock-esp-miner"]')).toBeNull();
+    await user.click(screen.getByRole("button", { name: /Backup & Advanced/i }));
+    await user.click(screen.getByRole("button", { name: /Open Stock Miners/i }));
+    expect(onOpenStock).toHaveBeenCalledTimes(1);
 
-    expect(await screen.findByText(/Download from Official Releases/i)).toBeTruthy();
-    const uploadLocalBtn = screen.getByRole("button", { name: /Upload Local \.bin/i });
-    await user.click(uploadLocalBtn);
+    await user.selectOptions(fwSelect, "__custom_local__");
 
     // 2) Raw ELF (\x7fELF) safety rejection in Custom local .bin
     const dropzoneInput = container.querySelector('input[type="file"][accept=".bin"]') as HTMLInputElement;
@@ -718,14 +715,15 @@ describe("ESP32 Panels Full End-to-End Integration Suite", () => {
     expect(screen.getByText(/mujina-minerd --api-listen/i)).toBeTruthy();
     unmount();
 
-    // 7b) Unsupported BM1366 (Bitaxe Ultra) -> BLOCKED for rhaPd/bitaxe-raw, allowed for Stock AxeOS
+    // 7b) Unsupported BM1366 (Bitaxe Ultra) -> BLOCKED for rhapd/bitaxe-raw, offers Stock Miners handoff
     const bm1366Handle = createMockSerialPort({
       peekText: "I (300) asic: BM1366 detected\r\n",
       autoClosePeek: true,
     });
     setNavigatorSerial(vi.fn(async () => bm1366Handle.port));
+    const onOpenStock = vi.fn();
 
-    const view2 = render(<BitaxePanel />);
+    const view2 = render(<BitaxePanel onOpenStock={onOpenStock} />);
     await user.click(screen.getByRole("button", { name: /Connect & Verify Board/i }));
 
     expect(await screen.findByText("BLOCKED")).toBeTruthy();
@@ -734,20 +732,11 @@ describe("ESP32 Panels Full End-to-End Integration Suite", () => {
     }) as HTMLButtonElement;
     expect(blockedFlashBtn.disabled).toBe(true);
 
-    // Switch Firmware dropdown to Stock AxeOS -> allowed!
+    // Stock AxeOS is NOT in Hosted Mode dropdown; clicking handoff opens Stock Miners
     const fwSelect2 = screen.getByLabelText("Firmware") as HTMLSelectElement;
-    await user.selectOptions(fwSelect2, "bitaxe-gamma-stock-axeos");
-    const stockFlashBtn = screen.getByRole("button", {
-      name: /Flash Stock AxeOS \(esp-miner\) Restore/i,
-    }) as HTMLButtonElement;
-    expect(stockFlashBtn.disabled).toBe(false);
-    await user.click(stockFlashBtn);
-
-    await waitFor(() => {
-      expect(mockWriteFlash).toHaveBeenCalledTimes(2);
-    });
-    const stockMatches = await screen.findAllByText(/192\.168\.4\.1/i);
-    expect(stockMatches.length).toBeGreaterThanOrEqual(1);
+    expect(fwSelect2.querySelector('option[value="bitaxe-gamma-stock-axeos"]')).toBeNull();
+    await user.click(screen.getByRole("button", { name: /Flash stock firmware instead\? Open Stock Miners/i }));
+    expect(onOpenStock).toHaveBeenCalledTimes(1);
     view2.unmount();
 
     // 7c) Quiet Board ("") -> requires confirmation checkbox

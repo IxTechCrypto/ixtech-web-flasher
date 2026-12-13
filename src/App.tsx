@@ -342,7 +342,7 @@ export default function App() {
             )}
             {tab === "nano3s-ble" && <Nano3sBlePanel />}
             {tab === "bitaxe" && <BitaxePanel onOpenStock={() => setTab("stock")} />}
-            {tab === "nerdqx" && <NerdQxPanel />}
+            {tab === "nerdqx" && <NerdQxPanel onOpenStock={() => setTab("stock")} />}
             {tab === "stock" && <StockMinersPanel />}
           </main>
 

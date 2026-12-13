@@ -47,9 +47,6 @@ import {
   FirmwareUnavailableError,
   getEntriesForTarget,
   loadFirmwareManifest,
-  refreshLiveNerdQaxeStockEntries,
-  SHUFPS_NERDQAXE_REPO_URL,
-  SHUFPS_NERDQAXE_WEB_FLASHER_URL,
   type FirmwareManifest,
   type FirmwareManifestEntry,
 } from "../lib/firmware/manifest";
@@ -76,7 +73,7 @@ function triggerBlobDownload(data: Uint8Array, filename: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function NerdQxPanel() {
+export function NerdQxPanel({ onOpenStock }: { onOpenStock?: () => void } = {}) {
   const [manifest, setManifest] = useState<FirmwareManifest>(DEFAULT_FIRMWARE_MANIFEST);
   const [selection, setSelection] = useState<string>("nerdqx-mujina-esp32");
   const [cachedOfficial, setCachedOfficial] = useState<{
@@ -134,10 +131,8 @@ export function NerdQxPanel() {
   useEffect(() => {
     let active = true;
     loadFirmwareManifest()
-      .then(async (loaded) => {
+      .then((loaded) => {
         if (active) setManifest(loaded);
-        const refreshed = await refreshLiveNerdQaxeStockEntries(loaded);
-        if (active) setManifest(refreshed);
       })
       .catch(() => {});
     return () => {
@@ -145,7 +140,10 @@ export function NerdQxPanel() {
     };
   }, []);
 
-  const officialEntries = useMemo(() => getEntriesForTarget(manifest, "nerdqx"), [manifest]);
+  const officialEntries = useMemo(
+    () => getEntriesForTarget(manifest, "nerdqx").filter((e) => e.channel !== "stock"),
+    [manifest]
+  );
   const isCustomLocal = selection === CUSTOM_LOCAL_ID;
   const isMultiSeg = selection === MULTI_SEG_ID;
   const selectedEntry: FirmwareManifestEntry | undefined = useMemo(
@@ -597,6 +595,17 @@ export function NerdQxPanel() {
 
       <BootModeGuide mode="esp32" />
 
+      {onOpenStock && (
+        <button
+          type="button"
+          className="btn btn-sm"
+          style={{ alignSelf: "flex-start" }}
+          onClick={onOpenStock}
+        >
+          Looking to restore Stock Nerd*OS? Open Stock Miners →
+        </button>
+      )}
+
       {peekText && (
         <pre className="terminal-box" style={{ height: 100, margin: 0 }}>
           {peekText}
@@ -656,28 +665,6 @@ export function NerdQxPanel() {
           <option value={CUSTOM_LOCAL_ID}>Custom local .bin file...</option>
           <option value={MULTI_SEG_ID}>Advanced multi-segment (0x0 / 0x8000 / 0x10000)...</option>
         </select>
-        {isStockChannel && (
-          <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 4 }}>
-            Official upstream:{" "}
-            <a
-              href={selectedEntry?.repoUrl ?? SHUFPS_NERDQAXE_REPO_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ color: "var(--accent)" }}
-            >
-              shufps/ESP-Miner-NerdQAxePlus (Pmaxsd)
-            </a>{" "}
-            •{" "}
-            <a
-              href={selectedEntry?.webFlasherUrl ?? SHUFPS_NERDQAXE_WEB_FLASHER_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ color: "var(--accent)" }}
-            >
-              Nerd*axe Web Flasher
-            </a>
-          </div>
-        )}
       </div>
 
       {/* Progressive Disclosure: File upload ONLY appears when Custom Local or Multi-Segment is picked */}

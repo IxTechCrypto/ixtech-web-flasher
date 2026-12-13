@@ -35,9 +35,6 @@ import {
   FirmwareUnavailableError,
   getEntriesForTarget,
   loadFirmwareManifest,
-  refreshLiveNerdQaxeStockEntries,
-  SHUFPS_NERDQAXE_REPO_URL,
-  SHUFPS_NERDQAXE_WEB_FLASHER_URL,
   type FirmwareChannel,
   type FirmwareManifest,
   type FirmwareManifestEntry,
@@ -112,16 +109,13 @@ export function BitaxePanel({ onOpenStock }: { onOpenStock?: () => void } = {}) 
   const [logs, setLogs] = useState<string[]>([]);
   const [flashDone, setFlashDone] = useState(false);
   const [monitorActive, setMonitorActive] = useState(false);
-  const [detectedIp, setDetectedIp] = useState<string | null>(null);
   const stopMonitorRef = useRef<(() => Promise<void>) | null>(null);
 
   useEffect(() => {
     let active = true;
     loadFirmwareManifest()
-      .then(async (loaded) => {
+      .then((loaded) => {
         if (active) setManifest(loaded);
-        const refreshed = await refreshLiveNerdQaxeStockEntries(loaded);
-        if (active) setManifest(refreshed);
       })
       .catch(() => {});
     return () => {
@@ -130,7 +124,10 @@ export function BitaxePanel({ onOpenStock }: { onOpenStock?: () => void } = {}) 
   }, []);
 
   const target = MODEL_TO_TARGET[model];
-  const officialEntries = useMemo(() => getEntriesForTarget(manifest, target), [manifest, target]);
+  const officialEntries = useMemo(
+    () => getEntriesForTarget(manifest, target).filter((e) => e.channel !== "stock"),
+    [manifest, target]
+  );
   const isCustomLocal = selection === CUSTOM_LOCAL_ID;
 
   useEffect(() => {
@@ -150,7 +147,6 @@ export function BitaxePanel({ onOpenStock }: { onOpenStock?: () => void } = {}) 
   );
 
   const selectedChannel: FirmwareChannel = selectedEntry ? selectedEntry.channel : "rhapd";
-  const stockName = model === "gamma" ? "Stock AxeOS" : "Stock ESP-Miner-NerdQAxe+";
 
   const appendLog = (line: string) => {
     setLogs((prev) => [...prev.slice(-200), `[${new Date().toLocaleTimeString()}] ${line}`]);
@@ -231,7 +227,6 @@ export function BitaxePanel({ onOpenStock }: { onOpenStock?: () => void } = {}) 
       setPort(selected);
       setUsbId(id);
       setFlashDone(false);
-      setDetectedIp(null);
       setPeekDone(false);
       setConfirmQuiet(false);
       appendLog(`Connected ${id.vidHex}:${id.pidHex} (${id.product}). Verifying ASIC (3s)...`);
@@ -307,7 +302,6 @@ export function BitaxePanel({ onOpenStock }: { onOpenStock?: () => void } = {}) 
     if (!port || !canFlash) return;
     setIsBusy(true);
     setFlashDone(false);
-    setDetectedIp(null);
     setDiag(null);
     setProgress(0);
 
@@ -463,7 +457,6 @@ export function BitaxePanel({ onOpenStock }: { onOpenStock?: () => void } = {}) 
       serialBusy={isBusy}
       stopMonitorRef={stopMonitorRef}
       onMonitorActiveChange={setMonitorActive}
-      onDetectedIp={setDetectedIp}
     >
       {/* 1. Compact Inline Board Pill Selector */}
       <div className="field">
@@ -505,34 +498,12 @@ export function BitaxePanel({ onOpenStock }: { onOpenStock?: () => void } = {}) 
           ))}
           <option value={CUSTOM_LOCAL_ID}>Custom local .bin file...</option>
         </select>
-        {!isCustomLocal && selectedChannel === "stock" && model !== "gamma" && (
-          <div style={{ fontSize: 12, color: "var(--text-secondary)", marginTop: 4 }}>
-            Official upstream:{" "}
-            <a
-              href={selectedEntry?.repoUrl ?? SHUFPS_NERDQAXE_REPO_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ color: "var(--accent)" }}
-            >
-              shufps/ESP-Miner-NerdQAxePlus (Pmaxsd)
-            </a>{" "}
-            •{" "}
-            <a
-              href={selectedEntry?.webFlasherUrl ?? SHUFPS_NERDQAXE_WEB_FLASHER_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ color: "var(--accent)" }}
-            >
-              Nerd*axe Web Flasher
-            </a>
-          </div>
-        )}
       </div>
 
       {isCustomLocal && (
         <FileDropzone
           accept=".bin"
-          title={`Drop merged rhapd, bitaxe-raw, or ${stockName} .bin here`}
+          title="Drop merged rhapd or bitaxe-raw .bin here"
           subtitle="Flashes at offset 0x0"
           fileInfo={binFile ? { name: binFile.name, sizeBytes: binFile.data.length } : null}
           onFile={(f) => void handleBinFile(f)}
@@ -593,11 +564,19 @@ export function BitaxePanel({ onOpenStock }: { onOpenStock?: () => void } = {}) 
               <strong>{asic.model} ({asic.chip}):</strong>{" "}
               {asic.supported
                 ? "Verified compatible with mujina-minerd."
-                : selectedChannel === "stock"
-                ? `Non-BM1370 board detected — ${stockName} restore allowed.`
-                : `Blocked! mujina-minerd only supports BM1370. Refusing to overwrite ${stockName}.`}
+                : "Blocked! mujina-minerd only supports BM1370. Refusing to overwrite stock firmware."}
             </span>
           </div>
+          {!asic.supported && onOpenStock && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              style={{ marginTop: 6 }}
+              onClick={onOpenStock}
+            >
+              Flash stock firmware instead? Open Stock Miners →
+            </button>
+          )}
         </div>
       )}
 
@@ -673,23 +652,7 @@ export function BitaxePanel({ onOpenStock }: { onOpenStock?: () => void } = {}) 
 
       {flashDone && (
         <HandoffCard
-          mode={selectedChannel === "stock" ? "network" : "usb-passthrough"}
-          ip={selectedChannel === "stock" ? detectedIp ?? undefined : undefined}
-          softApUrl={selectedChannel === "stock" && !detectedIp ? "192.168.4.1" : undefined}
-          title={
-            selectedChannel === "stock"
-              ? detectedIp
-                ? `${stockName} Online • ${detectedIp}`
-                : `${stockName} Restored — Join Miner Wi-Fi`
-              : undefined
-          }
-          subtitle={
-            selectedChannel === "stock"
-              ? detectedIp
-                ? `Scan QR or open the ${stockName} dashboard.`
-                : `Connect to the miner SoftAP (192.168.4.1) to reconfigure ${stockName}.`
-              : undefined
-          }
+          mode="usb-passthrough"
         />
       )}
     </CommandDeck>
