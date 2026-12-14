@@ -122,7 +122,7 @@ export default function App() {
                 </a>
                 <a
                   className="topbar-link"
-                  href="http://stats.ixtech-pool.xyz/?utm_source=flasher&utm_medium=topbar"
+                  href="https://stats.ixtech-pool.xyz/?utm_source=flasher&utm_medium=topbar"
                   target="_blank"
                   rel="noopener noreferrer"
                 >
@@ -390,7 +390,7 @@ export default function App() {
             </a>{" "}
             •{" "}
             <a
-              href="http://stats.ixtech-pool.xyz/?utm_source=flasher&utm_medium=footer"
+              href="https://stats.ixtech-pool.xyz/?utm_source=flasher&utm_medium=footer"
               target="_blank"
               rel="noopener noreferrer"
             >

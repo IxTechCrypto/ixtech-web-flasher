@@ -233,6 +233,7 @@ describe("firmware manifest", () => {
 
     const nanoEntries = getEntriesForTarget(DEFAULT_FIRMWARE_MANIFEST, "nano3s");
     expect(nanoEntries.map((e) => e.id)).toEqual([
+      "nano3s-mujina-v5.3.1",
       "nano3s-mujina-v5.3.0",
       "nano3s-mujina-v5.2.0",
       "nano3s-stock-04c84d3",

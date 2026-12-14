@@ -887,7 +887,7 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
             </a>{" "}
             • Mine on{" "}
             <a
-              href="http://stats.ixtech-pool.xyz/?utm_source=flasher&utm_medium=nano3s_done"
+              href="https://stats.ixtech-pool.xyz/?utm_source=flasher&utm_medium=nano3s_done"
               target="_blank"
               rel="noopener noreferrer"
             >

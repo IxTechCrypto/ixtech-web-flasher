@@ -220,7 +220,7 @@ export function HandoffCard({
           </a>{" "}
           • Mine on{" "}
           <a
-            href="http://stats.ixtech-pool.xyz/?utm_source=flasher&utm_medium=handoff"
+            href="https://stats.ixtech-pool.xyz/?utm_source=flasher&utm_medium=handoff"
             target="_blank"
             rel="noopener noreferrer"
           >

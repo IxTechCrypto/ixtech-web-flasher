@@ -21,7 +21,7 @@ export const KNOWN_IMAGES: KnownImageEntry[] = [
     role: "stock",
   },
   {
-    sha256: "03894e357e90ccf3dbe4ed12a11812053e2aaf04e5135e4cc5bc604ed23522fe",
+    sha256: "7921ce00c3a9a0481f57406f29a0823a575eb46f2620fa3f53f8ae59e3f862bb",
     label: "nano-mujina v5.3.1 (IxTech)",
     role: "mujina",
   },
@@ -104,14 +104,25 @@ export interface LatestNano3sRelease {
 }
 
 export const FALLBACK_NANO3S_RELEASE: LatestNano3sRelease = {
-  tag: "v5.3.0",
-  releaseName: "Mujina v5.3.0",
+  tag: "v5.3.1",
+  releaseName: "Mujina v5.3.1 (IxTech)",
   kdimgUrl:
-    "https://github.com/IxTechCrypto/mujina/releases/download/v5.3.0/nano-mujina-v5.3.0-release.kdimg",
-  kdimgName: "nano-mujina-v5.3.0-release.kdimg",
-  htmlUrl: "https://github.com/IxTechCrypto/mujina/releases/tag/v5.3.0",
+    "https://github.com/IxTechCrypto/mujina/releases/download/v5.3.1/nano-mujina-v5.3.1-release.kdimg",
+  kdimgName: "nano-mujina-v5.3.1-release.kdimg",
+  htmlUrl: "https://github.com/IxTechCrypto/mujina/releases/tag/v5.3.1",
   digests: [],
   releases: [
+    {
+      tag: "v5.3.1",
+      name: "Mujina v5.3.1 (IxTech)",
+      prerelease: false,
+      kdimgUrl:
+        "https://github.com/IxTechCrypto/mujina/releases/download/v5.3.1/nano-mujina-v5.3.1-release.kdimg",
+      kdimgName: "nano-mujina-v5.3.1-release.kdimg",
+      sha256: "7921ce00c3a9a0481f57406f29a0823a575eb46f2620fa3f53f8ae59e3f862bb",
+      sizeBytes: 129248512,
+      htmlUrl: "https://github.com/IxTechCrypto/mujina/releases/tag/v5.3.1",
+    },
     {
       tag: "v5.3.0",
       name: "Mujina v5.3.0",
