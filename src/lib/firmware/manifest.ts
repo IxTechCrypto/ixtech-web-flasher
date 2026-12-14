@@ -261,6 +261,22 @@ export const DEFAULT_FIRMWARE_MANIFEST: FirmwareManifest = {
 
     // Avalon Nano 3S (K230 .kdimg)
     {
+      id: "nano3s-mujina-v5.3.1",
+      target: "nano3s",
+      channel: "mujina",
+      version: "v5.3.1",
+      label: "nano-mujina v5.3.1 (IxTech)",
+      description:
+        "Verified nano-mujina v5.3.1 K230 .kdimg image for Avalon Nano 3S (IxTech LCD boot & IxTech Pool default).",
+      url: null,
+      fallbackReleaseUrl:
+        "https://github.com/IxTechCrypto/mujina/releases/download/v5.3.1/nano-mujina-v5.3.1-release.kdimg",
+      sha256:
+        "03894e357e90ccf3dbe4ed12a11812053e2aaf04e5135e4cc5bc604ed23522fe",
+      sizeBytes: 129248512,
+      recommended: true,
+    },
+    {
       id: "nano3s-mujina-v5.3.0",
       target: "nano3s",
       channel: "mujina",
@@ -273,7 +289,6 @@ export const DEFAULT_FIRMWARE_MANIFEST: FirmwareManifest = {
         "https://github.com/IxTechCrypto/mujina/releases/download/v5.3.0/nano-mujina-v5.3.0-release.kdimg",
       sha256:
         "72af3d32a517191dd2fdaf35e508793090caff073a8206c7af3ec0251568a3f3",
-      recommended: true,
     },
     {
       id: "nano3s-mujina-v5.2.0",

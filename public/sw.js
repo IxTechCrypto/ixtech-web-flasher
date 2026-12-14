@@ -1,6 +1,6 @@
 /* Mujina Web Flasher — Offline Bench Flashing Service Worker */
 
-const CACHE_VERSION = "mujina-flasher-v3";
+const CACHE_VERSION = "mujina-flasher-v4";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const FIRMWARE_CACHE = `${CACHE_VERSION}-firmware`;
 const MAX_CACHE_BYTES = 32 * 1024 * 1024; // 32 MiB cap so large .kdimg files don't blow storage quota
