@@ -539,7 +539,7 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
       title={role === "mujina" ? "Flash Avalon Nano 3S" : "Restore Canaan Stock"}
       subtitle={
         role === "mujina"
-          ? "Install Embedded Mode Mujina firmware across all 11 SPI NAND partitions over K230 WebUSB."
+          ? "Install ixOS (Mujina distribution) across all 11 SPI NAND partitions over K230 WebUSB."
           : "Restore Canaan factory firmware from an official .kdimg or your 256 MiB SPI NAND .bin backup over WebUSB."
       }
       operatingMode="embedded"
@@ -571,7 +571,7 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
             onClick={() => onRoleChange("mujina")}
             disabled={isBusy}
           >
-            Install Mujina
+            Install ixOS
           </button>
           <button
             type="button"
@@ -588,7 +588,7 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
             {availableReleases.length > 1 && (
               <select
                 className="select select-sm"
-                aria-label="Mujina Nano 3S release version"
+                aria-label="ixOS Nano 3S release version"
                 value={selectedRelease?.tag ?? release.tag}
                 onChange={(e) => setSelectedTag(e.target.value)}
                 disabled={isBusy}
@@ -714,7 +714,7 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
         accept={role === "stock" ? ".kdimg,.bin" : ".kdimg"}
         title={
           role === "mujina"
-            ? "Drop nano-mujina .kdimg here or click to browse"
+            ? "Drop ixos-nano3s / nano-mujina .kdimg here or click to browse"
             : "Drop Canaan stock .kdimg or 256 MiB .bin backup here"
         }
         subtitle={

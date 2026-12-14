@@ -27,7 +27,7 @@ export function HandoffCard({
   mode = "network",
   title,
   subtitle,
-  primaryLabel = "Open Mujina Dashboard",
+  primaryLabel = "Open ixOS / Mujina Dashboard",
   ip,
   softApUrl,
   secondaryUrl,

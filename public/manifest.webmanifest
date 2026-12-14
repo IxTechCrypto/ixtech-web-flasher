@@ -1,7 +1,7 @@
 {
-  "name": "Mujina Web Flasher — Silicon Provisioning",
-  "short_name": "Mujina Flash",
-  "description": "Zero-install WebUSB & WebSerial firmware flasher for Mujina, Bitaxe, NerdQX, and Avalon Nano 3S ASIC miners.",
+  "name": "ixOS Web Flasher — Silicon Provisioning",
+  "short_name": "ixOS Flash",
+  "description": "Zero-install WebUSB & WebSerial firmware flasher for ixOS, Bitaxe, NerdQX, and Avalon Nano 3S ASIC miners.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

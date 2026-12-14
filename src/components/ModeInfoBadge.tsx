@@ -95,7 +95,7 @@ export function ModeInfoBadge({ mode }: ModeInfoBadgeProps) {
               {mode === "embedded" && <span className="mode-current-tag">This Tab</span>}
             </div>
             <p>
-              Mujina runs <strong>standalone on the miner</strong> (onboard Wi-Fi, Stratum client,
+              ixOS runs <strong>standalone on the miner</strong> (onboard Wi-Fi, Stratum client,
               autotuner &amp; web dashboard). No host PC needed after flashing — just power &amp;
               Wi-Fi.
             </p>

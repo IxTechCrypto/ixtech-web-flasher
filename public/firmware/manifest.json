@@ -8,7 +8,7 @@
       "channel": "mujina",
       "version": "5.3.1",
       "label": "mujina-esp32 v5.3.1 (IxTech)",
-      "description": "Standalone Mujina firmware for NerdQX (ESP32-S3 merged 16 MB image, unpadded).",
+      "description": "Standalone Rust firmware for NerdQX (ESP32-S3 merged 16 MB image, unpadded; Mujina-compatible API).",
       "url": "./firmware/mujina-nerdqx-merged.bin",
       "fallbackReleaseUrl": "https://github.com/IxTechCrypto/mujina/releases",
       "sha256": "ea8487bfccecb52120552a0d61be5ed4ac9f55df2620937d0c7f3d6050ee3160",

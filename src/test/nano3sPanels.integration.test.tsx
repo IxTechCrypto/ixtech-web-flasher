@@ -669,7 +669,7 @@ describe("Nano 3S Flash & BLE Full Integration Suite", () => {
       expect(screen.getByText(/Expected a full 256 MiB/i)).toBeTruthy();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /Install Mujina/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Install ixOS/i }));
     const fileInput2b = container.querySelector('input[type="file"]') as HTMLInputElement;
     fireEvent.change(fileInput2b, { target: { files: [unverifiedFile] } });
 
@@ -696,7 +696,7 @@ describe("Nano 3S Flash & BLE Full Integration Suite", () => {
     expect(
       (screen.getByRole("button", { name: /Connect Nano 3S & Restore Stock/i }) as HTMLButtonElement).disabled
     ).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: /Install Mujina/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Install ixOS/i }));
     await waitFor(() => {
       expect(screen.getByText(/Verified official image:/i)).toBeTruthy();
     });

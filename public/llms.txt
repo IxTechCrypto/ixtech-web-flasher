@@ -1,6 +1,6 @@
-# Mujina Web Flasher by IxTech
+# ixOS Web Flasher by IxTech
 
-> Official IxTech zero-install, offline-capable WebUSB, WebSerial & Web Bluetooth provisioning tool for the Mujina open-source Bitcoin ASIC ecosystem and stock open-source miners — hosted statically on GitHub Pages with "Don't Trust, Verify" upstream GitHub SHA-256 verification.
+> Official IxTech zero-install, offline-capable WebUSB, WebSerial & Web Bluetooth provisioning tool for **ixOS** (Mujina-based home miner firmware), **ixOS Embedded** (NerdQX standalone Rust MCU), and stock open-source miners — hosted statically on GitHub Pages with "Don't Trust, Verify" upstream GitHub SHA-256 verification.
 
 ## Guides & Ecosystem
 
@@ -10,10 +10,10 @@
 
 ## 5-Tab Hardware Architecture
 
-1. **Nano 3S Flash** (`#00ff88`): Embedded Mode Mujina (`IxTechCrypto/mujina`) over K230 WebUSB (`29f1:0230`) using Kendryte's v2 SPI NAND loader (`loader_spi_nand.bin`). Supports optional 1-click 256 MiB Factory NAND Backup, on-device SHA-256 write verification (`cmd 0x25`), version rollback, and Canaan stock recovery.
+1. **Nano 3S Flash** (`#00ff88`): **ixOS** (Mujina distribution, `IxTechCrypto/mujina`) over K230 WebUSB (`29f1:0230`) using Kendryte's v2 SPI NAND loader (`loader_spi_nand.bin`). Supports optional 1-click 256 MiB Factory NAND Backup, on-device SHA-256 write verification (`cmd 0x25`), version rollback, and Canaan stock recovery.
 2. **Nano 3S Wi-Fi** (`#00f0ff`): Embedded Mode Wi-Fi provisioning over Web Bluetooth (desktop Chrome/Edge/Brave + Android Chrome).
 3. **Hosted Mode** (`#ffb000`): Flash `rhapd` (`0x1209:0x6102`) and `bitaxe-raw` onto Bitaxe Gamma, NerdQAxe++, and NerdQX for host-driven `mujina-minerd` orchestration.
-4. **NerdQX Embedded** (`#ff2e97`): Standalone `mujina-esp32` firmware with USB-C `0x9000` NVS Wi-Fi & Stratum pre-seeding, 2-second config-only quick-write, or NVS-preserving updates.
+4. **NerdQX Embedded** (`#ff2e97`): Standalone **ixOS Embedded** (`mujina-esp32` / `ixos-nerdqx`) Rust MCU firmware with USB-C `0x9000` NVS Wi-Fi & Stratum pre-seeding, 2-second config-only quick-write, or NVS-preserving updates (Mujina-compatible `/api/v0/*` API).
 5. **Stock Miners** (`#a855f7`): Full upstream stock support for Bitaxe (`bitaxeorg/ESP-Miner`, `BAP-GT-TOUCH`), Nerd*axe (`shufps/ESP-Miner-NerdQAxePlus`), BitForge (`WantClue/forge-os`), NerdNOS, and custom merged ESP32-S3 `.bin` images — with partition-table-aware NVS preservation and USB NVS board auto-detection.
 
 ## Security & Privacy

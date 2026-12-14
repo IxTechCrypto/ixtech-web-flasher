@@ -209,7 +209,7 @@ export function CommandDeck({
       );
     const nav = typeof navigator !== "undefined" ? navigator : undefined;
     const report = [
-      `=== Mujina Web Flasher Diagnostics ===`,
+      `=== ixOS Web Flasher Diagnostics ===`,
       `Target: ${boardName} (${title})`,
       `Secure Context: ${typeof window !== "undefined" ? String(window.isSecureContext) : "unknown"}`,
       `WebSerial: ${nav && "serial" in nav ? "yes" : "no"} | WebUSB: ${nav && "usb" in nav ? "yes" : "no"} | WebBLE: ${nav && "bluetooth" in nav ? "yes" : "no"}`,

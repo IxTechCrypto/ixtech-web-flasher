@@ -1,6 +1,6 @@
-# Mujina Web Flasher
+# ixOS Web Flasher
 
-Zero-install browser-based hardware provisioner for Mujina ASIC miners using **Web Serial**, **WebUSB**, and **Web Bluetooth** (Chrome, Edge, or Brave).
+Zero-install browser-based hardware provisioner for **ixOS** (Mujina-based home miner firmware), **ixOS Embedded** (NerdQX standalone Rust MCU), and stock ASIC miners using **Web Serial**, **WebUSB**, and **Web Bluetooth** (Chrome, Edge, or Brave).
 
 ## Supported Hardware
 

@@ -622,7 +622,7 @@ export function NerdQxPanel({ onOpenStock }: { onOpenStock?: () => void } = {}) 
   return (
     <CommandDeck
       title="Flash NerdQX"
-      subtitle="Install Embedded Mode Mujina firmware over USB-C — mines standalone over Wi-Fi with no host PC."
+      subtitle="Install ixOS Embedded standalone Rust firmware over USB-C — mines standalone over Wi-Fi with no host PC (Mujina-compatible API)."
       operatingMode="embedded"
       boardName="NerdQX"
       status={hwStatus}
@@ -1008,7 +1008,7 @@ export function NerdQxPanel({ onOpenStock }: { onOpenStock?: () => void } = {}) 
               ? "Stock ESP-Miner-NerdQAxe+ Restored"
               : seedNvs && wifiSsid.trim()
               ? `NerdQX Flashed & Wi-Fi Configured ("${wifiSsid.trim()}")`
-              : "NerdQX Flashed — Join Mujina-NerdQX Wi-Fi"
+              : "NerdQX Flashed — Join ixOS-NerdQX Wi-Fi"
           }
           subtitle={
             detectedIp
@@ -1017,7 +1017,7 @@ export function NerdQxPanel({ onOpenStock }: { onOpenStock?: () => void } = {}) 
               ? "Join the NerdQX SoftAP (192.168.4.1) or check your router DHCP list to open ESP-Miner-NerdQAxe+."
               : seedNvs && wifiSsid.trim()
               ? "Open Console & Live UART below to watch DHCP IP assignment, or check your router."
-              : "Connect to Wi-Fi 'Mujina-NerdQX' or scan QR on the miner LCD to open http://192.168.71.1."
+              : "Connect to Wi-Fi 'ixOS-NerdQX' (or 'Mujina-NerdQX' on v5.x) or scan QR on the miner LCD to open http://192.168.71.1."
           }
         />
       )}

@@ -99,7 +99,7 @@ export const DEFAULT_FIRMWARE_MANIFEST: FirmwareManifest = {
       version: "5.3.1",
       label: "mujina-esp32 v5.3.1 (IxTech)",
       description:
-        "Standalone Mujina firmware for NerdQX (ESP32-S3 merged 16 MB image, unpadded).",
+        "Standalone Rust firmware for NerdQX (ESP32-S3 merged 16 MB image, unpadded; Mujina-compatible API).",
       url: "./firmware/mujina-nerdqx-merged.bin",
       fallbackReleaseUrl: "https://github.com/IxTechCrypto/mujina/releases",
       sha256:

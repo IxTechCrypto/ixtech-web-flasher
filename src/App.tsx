@@ -106,7 +106,7 @@ export default function App() {
               </div>
               <div>
                 <div className="brand-eyebrow">Official IxTech Flasher // ixtech.xyz</div>
-                <h1 className="brand-title">Mujina Web Flasher</h1>
+                <h1 className="brand-title">ixOS Web Flasher</h1>
               </div>
             </a>
 
