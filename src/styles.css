@@ -561,6 +561,19 @@ body {
   font-weight: 700;
 }
 
+@keyframes step2AttentionPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(0, 255, 136, 0.55), 0 8px 26px -4px var(--accent-glow);
+  }
+  50% {
+    box-shadow: 0 0 0 7px rgba(0, 255, 136, 0), 0 10px 32px -2px var(--accent-glow);
+  }
+}
+
+.btn-pulse-attention {
+  animation: step2AttentionPulse 1.6s ease-in-out infinite;
+}
+
 .btn-sm {
   min-height: 34px;
   padding: 6px 10px;

@@ -306,7 +306,8 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
       const ubootDev = await waitForUbootDevice(6000);
       if (!ubootDev) {
         setAwaitingUbootReconnect(true);
-        appendLog("K230 rebooted into U-Boot stage. Click Continue Flash to finish.");
+        setFlashLabel('Stage 1 done — click Step 2 above & select "USB download gadget"');
+        appendLog('K230 rebooted into U-Boot stage. Click Step 2 and select "USB download gadget" in Chrome.');
         return;
       }
       await runUbootFlash(ubootDev);
@@ -394,7 +395,8 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
         ubootDev = await waitForUbootDevice(6000);
         if (!ubootDev) {
           setAwaitingBackupReconnect(true);
-          appendLog("K230 rebooted into U-Boot stage. Click Step 2: Continue 256 MiB Backup to start reading.");
+          setFlashLabel('Stage 1 done — click Step 2 above & select "USB download gadget"');
+          appendLog('K230 rebooted into U-Boot stage. Click Step 2 and select "USB download gadget" to start reading.');
           return;
         }
       } else if (stage !== "uboot") {
@@ -656,7 +658,7 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
         ) : (
           <button
             type="button"
-            className="btn btn-sm btn-success"
+            className="btn btn-sm btn-accent btn-pulse-attention"
             onClick={() => void reconnectUbootAndBackup()}
             disabled={isBusy}
           >
@@ -802,6 +804,15 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
         </span>
       </div>
 
+      {(awaitingUbootReconnect || awaitingBackupReconnect) && (
+        <div className="alert warn" role="status" style={{ fontSize: 12.5 }}>
+          <strong style={{ color: "var(--text)" }}>Action Required — Step 2 of 2:</strong> Stage 1
+          booted the Nano 3S into U-Boot. Click <strong>Step 2</strong>{" "}
+          {awaitingBackupReconnect ? "above" : "below"} and select{" "}
+          <span className="code-inline">USB download gadget</span> in Chrome&apos;s popup to continue.
+        </div>
+      )}
+
       {/* 4. Single Primary Hero CTA */}
       {!awaitingUbootReconnect ? (
         <button
@@ -822,12 +833,12 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
       ) : (
         <button
           type="button"
-          className="btn btn-success btn-hero"
+          className="btn btn-accent btn-hero btn-pulse-attention"
           onClick={() => void reconnectUbootAndFlash()}
           disabled={isBusy}
         >
           <Zap size={17} />
-          <span>Step 2: Continue Flash (U-Boot Stage Ready)</span>
+          <span>Step 2: Select &quot;USB download gadget&quot; &amp; Continue Flash</span>
         </button>
       )}
 

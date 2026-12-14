@@ -909,8 +909,12 @@ describe("Nano 3S Flash & BLE Full Integration Suite", () => {
       await vi.advanceTimersByTimeAsync(7000);
     });
 
-    // Must show green Step 2 button rather than a scary red Hardware Operation Failed card
+    // Must show Action Required banner, updated progress caption, and glowing Step 2 button rather than a red error card
     expect(screen.queryByText(/Hardware Operation Failed/i)).toBeNull();
+    expect(screen.getByText(/Action Required — Step 2 of 2:/i)).toBeTruthy();
+    expect(
+      screen.getByText(/Stage 1 done — click Step 2 above & select "USB download gadget"/i)
+    ).toBeTruthy();
     expect(
       screen.getByRole("button", { name: /Step 2: Continue 256 MiB Backup \(U-Boot Stage Ready\)/i })
     ).toBeTruthy();
