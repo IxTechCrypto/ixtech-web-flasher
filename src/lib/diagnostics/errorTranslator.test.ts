@@ -81,6 +81,22 @@ describe("translateHardwareError", () => {
     expect(result.steps.some((s) => s.includes("chrome://settings/content/bluetoothDevices"))).toBe(true);
   });
 
+  it("classifies K230 protocol and SHA-256 verification errors without blaming the USB cable", () => {
+    const mismatch = translateHardwareError(
+      new Error("Response length mismatch: expected 16, got 0"),
+      "k230-webusb",
+    );
+    expect(mismatch.code).toBe("protocol-or-verify-error");
+    expect(mismatch.severity).toBe("error");
+    expect(mismatch.steps[0]).toContain("USB cable is working");
+
+    const shaErr = translateHardwareError(
+      new Error("SPI NAND SHA-256 mismatch at 0x1200000"),
+      "k230-webusb",
+    );
+    expect(shaErr.code).toBe("protocol-or-verify-error");
+  });
+
   it("falls back to generic error for unknown messages", () => {
     const result = translateHardwareError("Unexpected checksum mismatch", "esp32-serial");
 

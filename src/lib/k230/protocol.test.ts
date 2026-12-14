@@ -1,13 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 import { Sha256 } from "../crypto";
 import {
+  backupNano3sSpiNand,
   CMD_FLAG_DEV_TO_HOST,
   discoverBulkEndpoints,
   eraseRange,
+  flashKdimgUboot,
   KBURN_CMD_DEV_GET_INFO,
   KBURN_CMD_DEV_PROBE,
   KBURN_CMD_ERASE_LBA,
   KBURN_CMD_NONE,
+  KBURN_CMD_READ_LBA,
+  KBURN_CMD_READ_LBA_CHUNK,
   KBURN_CMD_REBOOT,
   KBURN_CMD_VERIFY_SHA256,
   KBURN_CMD_WRITE_LBA,
@@ -17,6 +21,7 @@ import {
   parseResponsePacket,
   restoreNano3sRawBackup,
 } from "./protocol";
+import type { KdimgInfo } from "./kdimg";
 
 describe("k230/protocol", () => {
   it("computes spare erase ranges matching k230_flash_erase.py", () => {
@@ -196,5 +201,272 @@ describe("k230/protocol", () => {
         onProgress: () => {},
       })
     ).rejects.toThrow(/Backup size mismatch/i);
+  });
+
+  it("flashes .kdimg with part.maxSize bad-block headroom, short-chunk ZLP, written-only SHA-256 verify, and contiguous multi-block raw restore", async () => {
+    const eraseSize = 128 * 1024;
+    const blkSz = 2048;
+    const capacity = 8 * eraseSize; // 1 MiB
+    // outChunkSize (66,560) is intentionally NOT a multiple of blkSz (2048), so chunkStep = 65,536 < expected (66,560)
+    // and 65,536 % 512 === 0 -> must emit a short-chunk ZLP per burner_uboot.cpp:737!
+    const outChunkSize = 66560;
+    const partData = new Uint8Array(130000); // not aligned to 2048 -> alignedWriteSize = 131072 (128 KiB)
+    for (let i = 0; i < partData.length; i++) partData[i] = (i * 13 + 5) & 0xff;
+
+    const paddedExpected = new Uint8Array(131072);
+    paddedExpected.set(partData, 0);
+    // part.writeSize === part.contentSize === 130000, so alignment tail 130000..131072 is 0x00 per burner_uboot.cpp:1023
+    const expectedWrittenSha = new Sha256().update(paddedExpected).digest();
+
+    const makeResp = (cmd: number, payload: Uint8Array) => {
+      const pkt = new Uint8Array(PACKET_SIZE);
+      const rv = new DataView(pkt.buffer);
+      rv.setUint16(0, cmd | CMD_FLAG_DEV_TO_HOST, true);
+      rv.setUint16(2, KBURN_RESULT_OK, true);
+      rv.setUint16(4, payload.length, true);
+      pkt.set(payload, 6);
+      return rv;
+    };
+
+    const writeConfigs: Array<{ offset: number; size: number; max: number; flag: bigint }> = [];
+    const verifyCalls: Array<{ offset: number; size: number }> = [];
+    let zlpCount = 0;
+    let activeWriteRemaining = 0;
+    const replyQueue: DataView[] = [];
+
+    const mockDevice = {
+      opened: true,
+      configuration: {
+        interfaces: [
+          {
+            interfaceNumber: 0,
+            alternate: {
+              endpoints: [
+                { type: "bulk", direction: "in", endpointNumber: 1, packetSize: 512 },
+                { type: "bulk", direction: "out", endpointNumber: 2, packetSize: 512 },
+              ],
+            },
+          },
+        ],
+      },
+      open: vi.fn(async () => {}),
+      close: vi.fn(async () => {}),
+      selectConfiguration: vi.fn(async () => {}),
+      claimInterface: vi.fn(async () => {}),
+      releaseInterface: vi.fn(async () => {}),
+      controlTransferIn: vi.fn(async () => {
+        const v2 = new DataView(new ArrayBuffer(4));
+        v2.setUint32(0, 2, true);
+        return { status: "ok", data: v2 };
+      }),
+      transferOut: vi.fn(async (_ep: number, data: BufferSource) => {
+        const bytes =
+          data instanceof ArrayBuffer
+            ? new Uint8Array(data)
+            : new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+
+        if (activeWriteRemaining > 0) {
+          if (bytes.byteLength === 0) {
+            zlpCount++;
+            return { status: "ok", bytesWritten: 0 };
+          }
+          activeWriteRemaining -= bytes.byteLength;
+          if (activeWriteRemaining === 0) {
+            // Inject stale packet before WRITE_LBA completion to verify readKburnResponse drains it
+            replyQueue.push(makeResp(KBURN_CMD_NONE, new Uint8Array(0)));
+            replyQueue.push(makeResp(KBURN_CMD_WRITE_LBA, new Uint8Array(0)));
+          }
+          return { status: "ok", bytesWritten: bytes.byteLength };
+        }
+
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        const cmd = view.getUint16(0, true);
+        if (cmd === KBURN_CMD_NONE) {
+          replyQueue.push(makeResp(KBURN_CMD_NONE, new Uint8Array(0)));
+        } else if (cmd === KBURN_CMD_DEV_PROBE) {
+          const p = new Uint8Array(16);
+          const pv = new DataView(p.buffer);
+          pv.setBigUint64(0, BigInt(outChunkSize), true);
+          pv.setBigUint64(8, 32768n, true);
+          replyQueue.push(makeResp(KBURN_CMD_DEV_PROBE, p));
+        } else if (cmd === KBURN_CMD_DEV_GET_INFO) {
+          const p = new Uint8Array(32);
+          const pv = new DataView(p.buffer);
+          pv.setBigUint64(0, BigInt(capacity), true);
+          pv.setBigUint64(8, BigInt(blkSz), true);
+          pv.setBigUint64(16, BigInt(eraseSize), true);
+          replyQueue.push(makeResp(KBURN_CMD_DEV_GET_INFO, p));
+        } else if (cmd === KBURN_CMD_ERASE_LBA) {
+          replyQueue.push(makeResp(KBURN_CMD_ERASE_LBA, new Uint8Array(0)));
+        } else if (cmd === KBURN_CMD_WRITE_LBA) {
+          const offset = Number(view.getBigUint64(6, true));
+          const size = Number(view.getBigUint64(14, true));
+          const max = Number(view.getBigUint64(22, true));
+          const flag = view.getBigUint64(30, true);
+          writeConfigs.push({ offset, size, max, flag });
+          activeWriteRemaining = size;
+          replyQueue.push(makeResp(KBURN_CMD_WRITE_LBA, new Uint8Array(0)));
+        } else if (cmd === KBURN_CMD_VERIFY_SHA256) {
+          const offset = Number(view.getBigUint64(6, true));
+          const size = Number(view.getBigUint64(14, true));
+          verifyCalls.push({ offset, size });
+          const p = new Uint8Array(48);
+          p.set(expectedWrittenSha, 0);
+          new DataView(p.buffer).setBigUint64(32, BigInt(size), true);
+          replyQueue.push(makeResp(KBURN_CMD_VERIFY_SHA256, p));
+        }
+        return { status: "ok", bytesWritten: bytes.byteLength };
+      }),
+      transferIn: vi.fn(async () => {
+        const next = replyQueue.shift() ?? new DataView(new ArrayBuffer(PACKET_SIZE));
+        return { status: "ok", data: next };
+      }),
+    } as unknown as USBDevice;
+
+    const kdimgInfo: KdimgInfo = {
+      fileName: "test.kdimg",
+      fileSize: partData.length,
+      sha256: "00".repeat(32),
+      headerVersion: 1,
+      imageInfo: "test",
+      chipInfo: "K230",
+      boardInfo: "K230_nano3",
+      known: null,
+      problems: [],
+      warnings: [],
+      parts: [
+        {
+          name: "rootfs_ubi",
+          offset: 0x20000,
+          size: partData.length,
+          eraseSize: 3 * eraseSize, // 384 KiB -> spare erase 0x40000..0x80000
+          maxSize: 4 * eraseSize, // 512 KiB bad-block headroom
+          flag: 0n,
+          contentOffset: 0,
+          contentSize: partData.length,
+          writeSize: partData.length,
+          expectedSha256: new Sha256().update(partData).digestHex(),
+        },
+      ],
+    };
+
+    await flashKdimgUboot(
+      mockDevice,
+      new Blob([partData]),
+      kdimgInfo,
+      () => {},
+      () => {},
+      { verifyAfterWrite: true }
+    );
+
+    expect(writeConfigs).toEqual([
+      {
+        offset: 0x20000,
+        size: 131072,
+        max: 4 * eraseSize, // Preserved part.maxSize for SPI NAND bad-block skipping!
+        flag: 0n,
+      },
+    ]);
+    // Must ONLY verify the written partition, NOT the erased spare region (which shifts on bad blocks)
+    expect(verifyCalls).toEqual([{ offset: 0x20000, size: 131072 }]);
+    // First 65536 chunk had expected=66560 -> 1 ZLP; second 65536 chunk had expected=65536 -> 0 ZLP
+    expect(zlpCount).toBe(1);
+  });
+
+  it("reads full SPI NAND backup via v2 loader and verifies SHA-256 on-device", async () => {
+    const capacity = 64 * 1024;
+    const inChunk = 16 * 1024;
+    const nandData = new Uint8Array(capacity);
+    for (let i = 0; i < capacity; i++) nandData[i] = (i * 19 + 1) & 0xff;
+    const expectedShaBytes = new Sha256().update(nandData).digest();
+    const expectedShaHex = new Sha256().update(nandData).digestHex();
+
+    const makeResp = (cmd: number, payload: Uint8Array) => {
+      const pkt = new Uint8Array(6 + payload.length);
+      const rv = new DataView(pkt.buffer);
+      rv.setUint16(0, cmd | CMD_FLAG_DEV_TO_HOST, true);
+      rv.setUint16(2, KBURN_RESULT_OK, true);
+      rv.setUint16(4, payload.length, true);
+      pkt.set(payload, 6);
+      return rv;
+    };
+
+    const replyQueue: DataView[] = [];
+    const mockDevice = {
+      opened: true,
+      configuration: {
+        interfaces: [
+          {
+            interfaceNumber: 0,
+            alternate: {
+              endpoints: [
+                { type: "bulk", direction: "in", endpointNumber: 1, packetSize: 512 },
+                { type: "bulk", direction: "out", endpointNumber: 2, packetSize: 512 },
+              ],
+            },
+          },
+        ],
+      },
+      open: vi.fn(async () => {}),
+      close: vi.fn(async () => {}),
+      selectConfiguration: vi.fn(async () => {}),
+      claimInterface: vi.fn(async () => {}),
+      releaseInterface: vi.fn(async () => {}),
+      controlTransferIn: vi.fn(async () => {
+        const v2 = new DataView(new ArrayBuffer(4));
+        v2.setUint32(0, 2, true);
+        return { status: "ok", data: v2 };
+      }),
+      transferOut: vi.fn(async (_ep: number, data: BufferSource) => {
+        const bytes =
+          data instanceof ArrayBuffer
+            ? new Uint8Array(data)
+            : new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        const cmd = view.getUint16(0, true);
+        if (cmd === KBURN_CMD_NONE) {
+          replyQueue.push(makeResp(KBURN_CMD_NONE, new Uint8Array(0)));
+        } else if (cmd === KBURN_CMD_DEV_PROBE) {
+          const p = new Uint8Array(16);
+          const pv = new DataView(p.buffer);
+          pv.setBigUint64(0, 65536n, true);
+          pv.setBigUint64(8, BigInt(inChunk), true);
+          replyQueue.push(makeResp(KBURN_CMD_DEV_PROBE, p));
+        } else if (cmd === KBURN_CMD_DEV_GET_INFO) {
+          const p = new Uint8Array(32);
+          const pv = new DataView(p.buffer);
+          pv.setBigUint64(0, BigInt(capacity), true);
+          pv.setBigUint64(8, 2048n, true);
+          pv.setBigUint64(16, 32768n, true);
+          replyQueue.push(makeResp(KBURN_CMD_DEV_GET_INFO, p));
+        } else if (cmd === KBURN_CMD_READ_LBA) {
+          replyQueue.push(makeResp(KBURN_CMD_READ_LBA, new Uint8Array(0)));
+          for (let off = 0; off < capacity; off += inChunk) {
+            replyQueue.push(makeResp(KBURN_CMD_READ_LBA_CHUNK, nandData.subarray(off, off + inChunk)));
+          }
+          // Final completion packet
+          replyQueue.push(makeResp(KBURN_CMD_READ_LBA_CHUNK, new Uint8Array(0)));
+        } else if (cmd === KBURN_CMD_VERIFY_SHA256) {
+          const p = new Uint8Array(48);
+          p.set(expectedShaBytes, 0);
+          new DataView(p.buffer).setBigUint64(32, BigInt(capacity), true);
+          replyQueue.push(makeResp(KBURN_CMD_VERIFY_SHA256, p));
+        }
+        return { status: "ok", bytesWritten: bytes.byteLength };
+      }),
+      transferIn: vi.fn(async () => {
+        const next = replyQueue.shift() ?? new DataView(new ArrayBuffer(PACKET_SIZE));
+        return { status: "ok", data: next };
+      }),
+    } as unknown as USBDevice;
+
+    const res = await backupNano3sSpiNand(mockDevice, {
+      onLog: () => {},
+      onProgress: () => {},
+      verifyOnDevice: true,
+    });
+    expect(res.sha256).toBe(expectedShaHex);
+    expect(res.capacity).toBe(capacity);
+    expect(res.blob.size).toBe(capacity);
   });
 });

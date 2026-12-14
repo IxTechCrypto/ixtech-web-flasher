@@ -18,6 +18,8 @@ export interface KdimgPart {
   offset: number;
   size: number;
   eraseSize: number;
+  maxSize: number;
+  flag: bigint;
   contentOffset: number;
   contentSize: number;
   writeSize: number;
@@ -88,6 +90,8 @@ function parsePartition(raw: Uint8Array, headerVersion: number): KdimgPart {
   const offset = view.getUint32(4, true);
   const size = view.getUint32(8, true);
   const eraseSize = view.getUint32(12, true);
+  const maxSize = view.getUint32(16, true);
+  const flag = headerVersion >= 2 ? view.getBigUint64(24, true) : BigInt(view.getUint32(20, true));
   const [contentAt, shaAt, nameAt] = headerVersion >= 2 ? [32, 40, 72] : [24, 32, 64];
 
   const contentOffset = view.getUint32(contentAt, true);
@@ -100,6 +104,8 @@ function parsePartition(raw: Uint8Array, headerVersion: number): KdimgPart {
     offset,
     size,
     eraseSize,
+    maxSize,
+    flag,
     contentOffset,
     contentSize,
     writeSize: Math.max(contentSize, size),
@@ -200,7 +206,7 @@ export async function inspectKdimg(
   };
 
   for (const part of parts) {
-    const end = part.offset + Math.max(part.size, part.writeSize);
+    const end = part.offset + Math.max(part.size, part.writeSize, part.maxSize, part.eraseSize);
     if (end > NANO3S_FLASH_BYTES) {
       problems.push(
         `Partition "${part.name}" ends at 0x${end.toString(16)}, past the Nano 3S's ${NANO3S_FLASH_BYTES / (1024 * 1024)} MiB flash.`

@@ -151,7 +151,7 @@
       "version": "v5.3.0",
       "label": "nano-mujina v5.3.0",
       "description": "Verified nano-mujina v5.3.0 K230 .kdimg image for Avalon Nano 3S.",
-      "url": "./firmware/nano-mujina-v5.3.0-release.kdimg",
+      "url": null,
       "fallbackReleaseUrl": "https://github.com/IxTechCrypto/mujina/releases/download/v5.3.0/nano-mujina-v5.3.0-release.kdimg",
       "sha256": "72af3d32a517191dd2fdaf35e508793090caff073a8206c7af3ec0251568a3f3",
       "recommended": true
@@ -163,7 +163,7 @@
       "version": "v5.2.0",
       "label": "nano-mujina v5.2.0",
       "description": "Verified nano-mujina v5.2.0 K230 .kdimg image for Avalon Nano 3S.",
-      "url": "./firmware/nano-mujina-v5.2.0-release.kdimg",
+      "url": null,
       "fallbackReleaseUrl": "https://github.com/IxTechCrypto/mujina/releases/download/v5.2.0/nano-mujina-v5.2.0-release.kdimg",
       "sha256": "5a19dc47480e5f633fef0ef046caf616bf16818078477f0610d6990833967b64"
     },

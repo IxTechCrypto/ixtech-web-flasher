@@ -837,8 +837,19 @@ export function StockMinersPanel() {
           mode="network"
           primaryLabel="Open Miner Dashboard"
           title={`${activeModel?.name ?? "Stock Miner"} Flashed`}
-          subtitle="Device is rebooting. Open Live UART to watch DHCP IP assignment or connect to its AP."
+          subtitle={
+            detectedIp
+              ? "Scan QR or open the onboard dashboard."
+              : seedWifiPool && wifiSsid.trim()
+              ? `Configured for Wi-Fi "${wifiSsid.trim()}". Open Live UART to watch DHCP IP assignment or check your router.`
+              : "Device is rebooting. Connect to its Wi-Fi SoftAP (http://192.168.4.1) or open Live UART to watch DHCP IP assignment."
+          }
           ip={detectedIp ?? undefined}
+          softApUrl={
+            !detectedIp && !(seedWifiPool && wifiSsid.trim()) && !keepSettings
+              ? "192.168.4.1"
+              : undefined
+          }
         />
       )}
     </CommandDeck>

@@ -110,25 +110,41 @@ export function Nano3sBlePanel() {
       appendLog(`Credentials sent for "${cleanSsid}". Waiting for miner to apply...`, "success");
 
       // Give stock/Mujina wpa_supplicant time to clear any prior conn_state=3 before polling
-      await new Promise((r) => setTimeout(r, 2000));
+      await new Promise((r) => setTimeout(r, 1500));
 
       let sawConnecting = false;
+      let sawConnectedNoIp = false;
       let staleFailCount = 0;
       let loggedStaleSsid = false;
 
-      for (let attempt = 1; attempt <= 35; attempt++) {
-        if (!clientRef.current.isConnected) break;
+      for (let attempt = 1; attempt <= 45; attempt++) {
+        if (!clientRef.current.isConnected) {
+          if (sawConnectedNoIp || sawConnecting || attempt >= 3) {
+            setStatusDetail(
+              `Bluetooth turned off while joining "${cleanSsid}" — Nano 3S automatically shuts down BLE once Wi-Fi connects. Check the miner's round LCD screen (or your router DHCP list) for its new IP address.`
+            );
+            appendLog(
+              "BLE disconnected after credentials were applied (expected when Nano 3S finishes joining Wi-Fi).",
+              "info"
+            );
+            return;
+          }
+          break;
+        }
         const st = await clientRef.current.readStatus();
         if (st) {
           if (st.conn_state === 0 || st.conn_state === 1) {
             sawConnecting = true;
             staleFailCount = 0;
           }
-          if (st.conn_state === 2 && st.ip && st.ip !== "0.0.0.0") {
-            setAssignedIp(st.ip);
-            setStatusDetail(null);
-            appendLog(`Wi-Fi connected! Assigned IP: ${st.ip}`, "success");
-            return;
+          if (st.conn_state === 2) {
+            if (st.ip && st.ip !== "0.0.0.0") {
+              setAssignedIp(st.ip);
+              setStatusDetail(null);
+              appendLog(`Wi-Fi connected! Assigned IP: ${st.ip}`, "success");
+              return;
+            }
+            sawConnectedNoIp = true;
           }
           if (st.conn_state === 3) {
             if (st.ssid && st.ssid !== cleanSsid) {
@@ -136,7 +152,7 @@ export function Nano3sBlePanel() {
                 loggedStaleSsid = true;
                 appendLog(`Ignoring stale conn_state=3 from previous SSID "${st.ssid}"...`, "info");
               }
-            } else if (sawConnecting || (attempt >= 6 && ++staleFailCount >= 2)) {
+            } else if (sawConnecting || (attempt >= 8 && ++staleFailCount >= 2)) {
               setStatusDetail(
                 "Connection rejected by router — double-check your 2.4 GHz Wi-Fi password and security type (5 GHz / WPA3-only networks are not supported)."
               );
@@ -144,11 +160,19 @@ export function Nano3sBlePanel() {
               return;
             }
           }
-          setStatusDetail(`Joining "${cleanSsid}" (${(attempt * 1.5).toFixed(0)}s)...`);
+          setStatusDetail(
+            sawConnectedNoIp
+              ? `Associated with "${cleanSsid}", waiting for DHCP IP (${Math.round(attempt * 0.8)}s)...`
+              : `Joining "${cleanSsid}" (${Math.round(attempt * 0.8)}s)...`
+          );
         }
-        await new Promise((r) => setTimeout(r, 1500));
+        await new Promise((r) => setTimeout(r, 800));
       }
-      setStatusDetail("Timed out waiting for IP. Check the miner screen or your router DHCP list.");
+      setStatusDetail(
+        sawConnectedNoIp
+          ? `Connected to "${cleanSsid}"! Check the miner's LCD screen or router DHCP list for its IP address.`
+          : "Timed out waiting for IP. Check the miner screen or your router DHCP list."
+      );
     } catch (err) {
       setStatusDetail(null);
       setDiag(translateHardwareError(err, "nano3s-ble"));

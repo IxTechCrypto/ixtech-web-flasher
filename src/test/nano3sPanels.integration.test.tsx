@@ -826,4 +826,93 @@ describe("Nano 3S Flash & BLE Full Integration Suite", () => {
     });
     expect(screen.getByText("Nano 3S Bluetooth Connection Dropped")).toBeTruthy();
   });
+
+  it("explains automatic Nano 3S BLE shutdown when GATT disconnects right after sending Wi-Fi credentials", async () => {
+    vi.useFakeTimers();
+
+    let disconnectCb: (() => void) | null = null;
+    const baseBle = createMockBle({
+      statusSequence: ['{"conn_state":1}\0', '{"conn_state":1}\0'],
+    });
+    const origReq = baseBle.bluetoothMock.requestDevice;
+    baseBle.bluetoothMock.requestDevice = vi.fn(async () => {
+      const dev = (await origReq()) as unknown as {
+        gatt: { connected: boolean };
+        addEventListener: ReturnType<typeof vi.fn>;
+      };
+      dev.addEventListener = vi.fn((evt: string, cb: () => void) => {
+        if (evt === "gattserverdisconnected") disconnectCb = cb;
+      });
+      return dev as unknown as BluetoothDevice;
+    });
+
+    Object.defineProperty(navigator, "bluetooth", {
+      configurable: true,
+      value: baseBle.bluetoothMock,
+    });
+
+    render(<Nano3sBlePanel />);
+    fireEvent.click(screen.getByRole("button", { name: /Pair Avalon Nano via Bluetooth/i }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300);
+    });
+
+    fireEvent.change(screen.getByLabelText(/2\.4 GHz Wi-Fi Name \(SSID\)/i), {
+      target: { value: "Home24G" },
+    });
+    fireEvent.change(screen.getByLabelText(/Wi-Fi Password/i), {
+      target: { value: "ValidPassword123" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Connect Miner to Wi-Fi/i }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2500);
+    });
+
+    // Simulate Nano 3S ble_setup exiting (std::process::exit(0)) as soon as wlan0 gets an IP
+    const dev = await origReq();
+    (dev.gatt as unknown as { connected: boolean }).connected = false;
+    act(() => {
+      disconnectCb?.();
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1500);
+    });
+
+    expect(
+      screen.getByText(/Nano 3S automatically shuts down BLE once Wi-Fi connects/i)
+    ).toBeTruthy();
+  });
+
+  it("prompts cleanly for Step 2 U-Boot reconnect during 256 MiB Factory Backup when Windows requires a fresh WebUSB gesture", async () => {
+    vi.useFakeTimers();
+    const loaderBytes = makePatternBytes(1024, 33);
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input instanceof Request ? input.url : String(input);
+      if (url.includes("loader_spi_nand.bin")) {
+        return new Response(loaderBytes as unknown as BodyInit, { status: 200 });
+      }
+      return new Response("Not found", { status: 404 });
+    });
+
+    const { usbMock } = createMockK230Usb();
+    // Simulate Windows re-enumeration where navigator.usb.getDevices() cannot see the new U-Boot gadget without requestDevice()
+    usbMock.getDevices = vi.fn(async () => []);
+    Object.defineProperty(navigator, "usb", { configurable: true, value: usbMock });
+
+    render(<Nano3sFlashPanel onOpenBle={vi.fn()} />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Backup Factory NAND/i }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(7000);
+    });
+
+    // Must show green Step 2 button rather than a scary red Hardware Operation Failed card
+    expect(screen.queryByText(/Hardware Operation Failed/i)).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /Step 2: Continue 256 MiB Backup \(U-Boot Stage Ready\)/i })
+    ).toBeTruthy();
+  });
 });

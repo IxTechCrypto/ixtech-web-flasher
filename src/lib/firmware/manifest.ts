@@ -268,7 +268,7 @@ export const DEFAULT_FIRMWARE_MANIFEST: FirmwareManifest = {
       label: "nano-mujina v5.3.0",
       description:
         "Verified nano-mujina v5.3.0 K230 .kdimg image for Avalon Nano 3S.",
-      url: "./firmware/nano-mujina-v5.3.0-release.kdimg",
+      url: null,
       fallbackReleaseUrl:
         "https://github.com/IxTechCrypto/mujina/releases/download/v5.3.0/nano-mujina-v5.3.0-release.kdimg",
       sha256:
@@ -283,7 +283,7 @@ export const DEFAULT_FIRMWARE_MANIFEST: FirmwareManifest = {
       label: "nano-mujina v5.2.0",
       description:
         "Verified nano-mujina v5.2.0 K230 .kdimg image for Avalon Nano 3S.",
-      url: "./firmware/nano-mujina-v5.2.0-release.kdimg",
+      url: null,
       fallbackReleaseUrl:
         "https://github.com/IxTechCrypto/mujina/releases/download/v5.2.0/nano-mujina-v5.2.0-release.kdimg",
       sha256:

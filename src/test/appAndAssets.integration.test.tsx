@@ -441,6 +441,8 @@ describe("Real On-Disk Public Assets & Firmware Binary Integrity Audit", () => {
     expect(info.warnings).toEqual([]);
     expect(info.known?.role).toBe("stock");
     expect(info.parts.length).toBe(10);
+    expect(info.parts[0].maxSize).toBe(0x80000);
+    expect(info.parts.find((p) => p.name === "rootfs_ubi")?.maxSize).toBe(0x2c00000);
 
     const nerdQxBytes = new Uint8Array(readFileSync(resolve(PUBLIC_DIR, "firmware/mujina-nerdqx-merged.bin")));
     const nerdQxVal = validateMergedEsp32Image(nerdQxBytes);

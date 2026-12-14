@@ -81,6 +81,7 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
 
   const [isBusy, setIsBusy] = useState(false);
   const [awaitingUbootReconnect, setAwaitingUbootReconnect] = useState(false);
+  const [awaitingBackupReconnect, setAwaitingBackupReconnect] = useState(false);
   const [flashPct, setFlashPct] = useState(0);
   const [flashLabel, setFlashLabel] = useState("");
   const [flashDone, setFlashDone] = useState(false);
@@ -344,6 +345,29 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
   const selectedRelease =
     availableReleases.find((r) => r.tag === selectedTag) ?? availableReleases[0] ?? null;
 
+  const runUbootBackup = async (ubootDev: USBDevice) => {
+    setAwaitingBackupReconnect(false);
+    const res = await backupNano3sSpiNand(ubootDev, {
+      onLog: appendLog,
+      onProgress: (pct, label) => {
+        setFlashPct(pct);
+        setFlashLabel(label);
+      },
+      verifyOnDevice: true,
+    });
+
+    const url = URL.createObjectURL(res.blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `nano3s-spi-nand-backup-${Date.now()}.bin`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setBackupSha256(res.sha256);
+    setFlashLabel("Backup complete");
+  };
+
   const backupFactoryNand = async () => {
     if (!navigator.usb || isBusy) return;
     setIsBusy(true);
@@ -369,30 +393,38 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
         });
         ubootDev = await waitForUbootDevice(6000);
         if (!ubootDev) {
-          throw new Error("K230 rebooted into U-Boot stage. Click Backup Factory NAND again to read.");
+          setAwaitingBackupReconnect(true);
+          appendLog("K230 rebooted into U-Boot stage. Click Step 2: Continue 256 MiB Backup to start reading.");
+          return;
         }
       } else if (stage !== "uboot") {
         throw new Error("K230 did not respond. Re-enter USB burn mode.");
       }
 
-      const res = await backupNano3sSpiNand(ubootDev, {
-        onLog: appendLog,
-        onProgress: (pct, label) => {
-          setFlashPct(pct);
-          setFlashLabel(label);
-        },
-        verifyOnDevice: true,
-      });
+      await runUbootBackup(ubootDev);
+    } catch (err) {
+      setDiag(translateHardwareError(err, "k230-webusb"));
+      appendLog(`ERROR: ${(err as Error).message}`);
+    } finally {
+      setIsBusy(false);
+    }
+  };
 
-      const url = URL.createObjectURL(res.blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `nano3s-spi-nand-backup-${Date.now()}.bin`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setBackupSha256(res.sha256);
+  const reconnectUbootAndBackup = async () => {
+    if (!navigator.usb || isBusy) return;
+    setIsBusy(true);
+    setDiag(null);
+    try {
+      const device = await navigator.usb.requestDevice({
+        filters: [{ vendorId: K230_VID, productId: K230_PID }],
+      });
+      if (!device.opened) await device.open();
+      if (!device.configuration) await device.selectConfiguration(1);
+      const stage = await detectK230Stage(device);
+      if (stage !== "uboot") {
+        throw new Error(`Expected U-Boot stage, got "${stage}".`);
+      }
+      await runUbootBackup(device);
     } catch (err) {
       setDiag(translateHardwareError(err, "k230-webusb"));
       appendLog(`ERROR: ${(err as Error).message}`);
@@ -424,7 +456,7 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
     ? "FLASHED"
     : isBusy
     ? "FLASHING"
-    : awaitingUbootReconnect
+    : awaitingUbootReconnect || awaitingBackupReconnect
     ? "RECONNECT"
     : imageValid
     ? "VERIFIED"
@@ -444,11 +476,11 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
             Zadig
           </a>{" "}
           to bind <span className="code-inline">WinUSB</span> to{" "}
-          <span className="code-inline">K230 USB Boot Device (29f1:0230)</span>. macOS &amp; Linux
+          <span className="code-inline">K230 USB Boot Device / USB download gadget (29f1:0230)</span>. macOS &amp; Linux
           need no driver.
         </div>
 
-        {activeCloudEntry && (
+        {activeCloudEntry?.url && (
           <button
             type="button"
             className="btn btn-sm"
@@ -611,15 +643,27 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
       )}
 
       <div className="row-wrap" style={{ justifyContent: "space-between", gap: 8 }}>
-        <button
-          type="button"
-          className="btn btn-sm"
-          onClick={() => void backupFactoryNand()}
-          disabled={isBusy}
-        >
-          <HardDriveDownload size={13} />
-          Backup Factory NAND (256 MiB, Optional)
-        </button>
+        {!awaitingBackupReconnect ? (
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => void backupFactoryNand()}
+            disabled={isBusy}
+          >
+            <HardDriveDownload size={13} />
+            Backup Factory NAND (256 MiB, Optional)
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn btn-sm btn-success"
+            onClick={() => void reconnectUbootAndBackup()}
+            disabled={isBusy}
+          >
+            <Zap size={13} />
+            Step 2: Continue 256 MiB Backup (U-Boot Stage Ready)
+          </button>
+        )}
         {backupSha256 && (
           <span className="code-inline" style={{ color: "var(--green-bright)" }}>
             Backup SHA-256: {backupSha256.slice(0, 14)}…

@@ -9,6 +9,7 @@ export type DiagnosticCode =
   | "usb-claim-failed"
   | "ble-gatt-disconnected"
   | "device-not-in-burn-mode"
+  | "protocol-or-verify-error"
   | "generic";
 
 export interface TranslatedDiagnostic {
@@ -172,7 +173,7 @@ export function translateHardwareError(
       steps: [
         "1. Download & open Zadig (zadig.akeo.ie).",
         "2. Click Options → List All Devices.",
-        '3. Select "K230 USB Boot Device" (USB ID 29F1 0230).',
+        '3. Select "K230 USB Boot Device" or "USB download gadget" (USB ID 29F1 0230).',
         '4. Choose target driver "WinUSB" and click Replace Driver / Install Driver.',
         "5. Click Connect K230 & Flash again.",
       ],
@@ -269,6 +270,34 @@ export function translateHardwareError(
         "If Chrome has a stale cached pairing, open chrome://settings/content/bluetoothDevices and remove the old Avalon entry.",
         "Keep your device close to the miner and retry immediately after reboot.",
       ],
+      rawMessage,
+    };
+  }
+
+  if (
+    /Response (?:length|cmd) mismatch|Device error 0x|SPI NAND (?:SHA-256|verification)|Backup (?:size|SHA-256) mismatch|Expected U-Boot stage|exceeds device capacity|not aligned to erase/i.test(
+      combined,
+    )
+  ) {
+    return {
+      code: "protocol-or-verify-error",
+      severity: "error",
+      title:
+        context === "k230-webusb"
+          ? "K230 Flash Protocol or Verification Error"
+          : "Firmware Protocol or Verification Error",
+      summary: message,
+      steps:
+        context === "k230-webusb"
+          ? [
+              "Your USB cable is working — the K230 responded with an unexpected protocol packet or flash verification status.",
+              "Power-cycle the Nano 3S back into USB Burn Mode (hold reset pin while plugging in 28V DC) and retry.",
+              "Open Activity Log → Diagnostics below to copy the exact trace if the issue persists.",
+            ]
+          : [
+              "Re-verify the selected firmware image and retry the operation.",
+              "Open Activity Log → Diagnostics below to inspect the full protocol log.",
+            ],
       rawMessage,
     };
   }

@@ -140,10 +140,23 @@ export function discoverBulkEndpoints(device: USBDevice): {
   throw new Error("Could not find bulk IN/OUT endpoints on K230 USB device.");
 }
 
+function getBulkOutMaxPacketSize(
+  device: USBDevice,
+  interfaceNumber: number,
+  epOut: number
+): number {
+  const iface = device.configuration?.interfaces.find((i) => i.interfaceNumber === interfaceNumber);
+  const ep = iface?.alternate.endpoints.find(
+    (e) => e.type === "bulk" && e.direction === "out" && e.endpointNumber === epOut
+  );
+  return ep?.packetSize && ep.packetSize > 0 ? ep.packetSize : 512;
+}
+
 async function ensureOpenAndClaimed(device: USBDevice): Promise<{
   interfaceNumber: number;
   epIn: number;
   epOut: number;
+  epOutMps: number;
 }> {
   if (!device.opened) {
     await device.open();
@@ -152,8 +165,9 @@ async function ensureOpenAndClaimed(device: USBDevice): Promise<{
     await device.selectConfiguration(1);
   }
   const eps = discoverBulkEndpoints(device);
+  const epOutMps = getBulkOutMaxPacketSize(device, eps.interfaceNumber, eps.epOut);
   await device.claimInterface(eps.interfaceNumber);
-  return eps;
+  return { ...eps, epOutMps };
 }
 
 /**
@@ -289,6 +303,35 @@ export async function waitForUbootDevice(timeoutMs = 6000): Promise<USBDevice | 
 
 const KBURN_MAX_STALE_RESPONSES = 8;
 
+async function readKburnResponse(
+  device: USBDevice,
+  epIn: number,
+  cmd: number,
+  expectedLen?: number,
+  ignoreResult = false
+): Promise<Uint8Array> {
+  const expectedRespCmd = cmd | CMD_FLAG_DEV_TO_HOST;
+  for (let discarded = 0; ; discarded++) {
+    const inRes = await device.transferIn(epIn, PACKET_SIZE);
+    if (inRes.status !== "ok" || !inRes.data) {
+      throw new Error(`USB transferIn failed for cmd 0x${cmd.toString(16)}: ${inRes.status}`);
+    }
+    if (inRes.data.byteLength >= HEADER_SIZE) {
+      const respCmd = inRes.data.getUint16(0, true);
+      const respResult = inRes.data.getUint16(2, true);
+      const respSize = inRes.data.getUint16(4, true);
+      const isExpected =
+        respSize <= MAX_DATA_SIZE &&
+        respCmd === expectedRespCmd &&
+        (cmd !== KBURN_CMD_NONE || ignoreResult || respResult === KBURN_RESULT_OK);
+      if (!isExpected && discarded < KBURN_MAX_STALE_RESPONSES) {
+        continue;
+      }
+    }
+    return parseResponsePacket(inRes.data, cmd, expectedLen, ignoreResult);
+  }
+}
+
 async function sendKburnCmd(
   device: USBDevice,
   epOut: number,
@@ -306,20 +349,7 @@ async function sendKburnCmd(
   if (expectedLen === 0) {
     return new Uint8Array(0);
   }
-  const expectedRespCmd = cmd | CMD_FLAG_DEV_TO_HOST;
-  for (let discarded = 0; ; discarded++) {
-    const inRes = await device.transferIn(epIn, PACKET_SIZE);
-    if (inRes.status !== "ok" || !inRes.data) {
-      throw new Error(`USB transferIn failed for cmd 0x${cmd.toString(16)}: ${inRes.status}`);
-    }
-    if (inRes.data.byteLength >= HEADER_SIZE) {
-      const respCmd = inRes.data.getUint16(0, true);
-      if (respCmd !== expectedRespCmd && discarded < KBURN_MAX_STALE_RESPONSES) {
-        continue;
-      }
-    }
-    return parseResponsePacket(inRes.data, cmd, expectedLen, ignoreResult);
-  }
+  return readKburnResponse(device, epIn, cmd, expectedLen, ignoreResult);
 }
 
 async function kburnNop(device: USBDevice, epOut: number, epIn: number): Promise<void> {
@@ -332,17 +362,6 @@ function bytesToHex(bytes: Uint8Array): string {
     out += bytes[i].toString(16).padStart(2, "0");
   }
   return out;
-}
-
-function sha256ErasedSpan(size: number): string {
-  const CHUNK = 1024 * 1024;
-  const fill = new Uint8Array(Math.min(size, CHUNK)).fill(0xff);
-  const hasher = new Sha256();
-  for (let offset = 0; offset < size; offset += fill.length) {
-    const len = Math.min(fill.length, size - offset);
-    hasher.update(len === fill.length ? fill : fill.subarray(0, len));
-  }
-  return hasher.digestHex();
 }
 
 /**
@@ -394,7 +413,7 @@ export async function flashKdimgUboot(
   const loaderVersion = await detectKburnLoaderVersion(device);
   const isV2 = loaderVersion === 2;
   const verifyAfterWrite = isV2 && options?.verifyAfterWrite !== false;
-  const { interfaceNumber, epIn, epOut } = await ensureOpenAndClaimed(device);
+  const { interfaceNumber, epIn, epOut, epOutMps } = await ensureOpenAndClaimed(device);
 
   try {
     onLog(`U-Boot endpoints: IN=${epIn}, OUT=${epOut} (kburn v${loaderVersion})`);
@@ -425,9 +444,19 @@ export async function flashKdimgUboot(
 
     for (const part of info.parts) {
       const alignedWriteSize = blkSz > 0 ? Math.ceil(part.writeSize / blkSz) * blkSz : part.writeSize;
-      if (part.offset + alignedWriteSize > capacity) {
+      const partMax =
+        part.maxSize && part.maxSize > 0
+          ? Math.max(part.maxSize, alignedWriteSize)
+          : alignedWriteSize;
+      const layoutExtent = Math.max(alignedWriteSize, partMax, part.eraseSize || 0);
+      if (part.offset + layoutExtent > capacity) {
         throw new Error(
-          `Partition "${part.name}" (0x${part.offset.toString(16)} + ${alignedWriteSize}) exceeds device capacity (${capacity}).`
+          `Partition "${part.name}" (0x${part.offset.toString(16)} + ${layoutExtent}) exceeds device capacity (${capacity}).`
+        );
+      }
+      if (eraseSize > 0 && part.offset % eraseSize !== 0) {
+        throw new Error(
+          `Partition "${part.name}" offset 0x${part.offset.toString(16)} is not aligned to erase block size (${eraseSize}).`
         );
       }
     }
@@ -440,7 +469,12 @@ export async function flashKdimgUboot(
 
     for (const part of info.parts) {
       const alignedWriteSize = blkSz > 0 ? Math.ceil(part.writeSize / blkSz) * blkSz : part.writeSize;
-      const span = eraseRange(part.offset, part.writeSize, part.eraseSize, eraseSize);
+      const partMax =
+        part.maxSize && part.maxSize > 0
+          ? Math.max(part.maxSize, alignedWriteSize)
+          : alignedWriteSize;
+      const partFlag = part.flag ?? 0n;
+      const span = eraseRange(part.offset, alignedWriteSize, part.eraseSize, eraseSize);
       if (span) {
         onLog(
           `Erasing spare region 0x${span.start.toString(16).padStart(8, "0")}..0x${(span.start + span.size).toString(16).padStart(8, "0")} (${part.name})`
@@ -451,11 +485,6 @@ export async function flashKdimgUboot(
         eraseView.setBigUint64(0, BigInt(span.start), true);
         eraseView.setBigUint64(8, BigInt(span.size), true);
         await sendKburnCmd(device, epOut, epIn, KBURN_CMD_ERASE_LBA, eraseBuf);
-        if (verifyAfterWrite) {
-          const expectedErasedSha = sha256ErasedSpan(span.size);
-          await verifyK230RangeSha256(device, epOut, epIn, span.start, span.size, expectedErasedSha);
-          onLog(`Verified erased spare region at 0x${span.start.toString(16).padStart(8, "0")}.`);
-        }
       }
 
       onLog(`Writing ${part.name} @ 0x${part.offset.toString(16).padStart(8, "0")} (${Math.round(part.writeSize / 1024)} KiB)...`);
@@ -464,14 +493,16 @@ export async function flashKdimgUboot(
       const writeView = new DataView(writeCfg.buffer);
       writeView.setBigUint64(0, BigInt(part.offset), true);
       writeView.setBigUint64(8, BigInt(alignedWriteSize), true);
-      writeView.setBigUint64(16, BigInt(alignedWriteSize), true);
-      writeView.setBigUint64(24, 0n, true);
+      writeView.setBigUint64(16, BigInt(partMax), true);
+      writeView.setBigUint64(24, partFlag, true);
       await sendKburnCmd(device, epOut, epIn, KBURN_CMD_WRITE_LBA, writeCfg);
 
       const writeHasher = verifyAfterWrite ? new Sha256() : null;
       let partSent = 0;
       while (partSent < alignedWriteSize) {
-        const want = Math.min(chunkStep, alignedWriteSize - partSent);
+        const remaining = alignedWriteSize - partSent;
+        const expected = Math.min(outChunkSize, remaining);
+        const want = Math.min(chunkStep, remaining);
         const chunk = new Uint8Array(want);
         if (partSent < part.contentSize) {
           const fileWant = Math.min(want, part.contentSize - partSent);
@@ -502,21 +533,19 @@ export async function flashKdimgUboot(
         if (outRes.status !== "ok") {
           throw new Error(`Chunk write failed for ${part.name}: ${outRes.status}`);
         }
+        if (want < expected && epOutMps > 0 && want % epOutMps === 0) {
+          const zlpRes = await device.transferOut(epOut, new Uint8Array(0));
+          if (zlpRes.status !== "ok") {
+            throw new Error(`USB ZLP write failed for ${part.name}: ${zlpRes.status}`);
+          }
+        }
         writeHasher?.update(chunk);
         partSent += want;
         writtenTotal += want;
         onProgress(Math.min(100, Math.round((writtenTotal / totalBytes) * 100)), part.name);
       }
 
-      if (!isV2 && alignedWriteSize % outChunkSize === 0) {
-        await device.transferOut(epOut, new Uint8Array(0));
-      }
-
-      const ackRes = await device.transferIn(epIn, PACKET_SIZE);
-      if (ackRes.status !== "ok" || !ackRes.data) {
-        throw new Error(`Missing WRITE_DONE ack for ${part.name}`);
-      }
-      parseResponsePacket(ackRes.data, KBURN_CMD_WRITE_LBA);
+      await readKburnResponse(device, epIn, KBURN_CMD_WRITE_LBA);
       await kburnNop(device, epOut, epIn);
 
       if (verifyAfterWrite && writeHasher && alignedWriteSize > 0) {
@@ -647,11 +676,7 @@ export async function backupNano3sSpiNand(
     }
 
     // Final completion packet for KBURN_CMD_READ_LBA_CHUNK
-    const doneRes = await device.transferIn(epIn, PACKET_SIZE);
-    if (doneRes.status !== "ok" || !doneRes.data) {
-      throw new Error("Missing backup completion packet from K230.");
-    }
-    parseResponsePacket(doneRes.data, KBURN_CMD_READ_LBA_CHUNK);
+    await readKburnResponse(device, epIn, KBURN_CMD_READ_LBA_CHUNK);
 
     if (!hasNonBlank) {
       throw new Error("SPI NAND appears completely blank. Aborting backup.");
@@ -705,7 +730,7 @@ export async function restoreNano3sRawBackup(
   const loaderVersion = await detectKburnLoaderVersion(device);
   const isV2 = loaderVersion === 2;
   const verifyAfterWrite = isV2 && options.verifyAfterWrite !== false;
-  const { interfaceNumber, epIn, epOut } = await ensureOpenAndClaimed(device);
+  const { interfaceNumber, epIn, epOut, epOutMps } = await ensureOpenAndClaimed(device);
 
   try {
     options.onLog(`U-Boot endpoints: IN=${epIn}, OUT=${epOut} (kburn v${loaderVersion})`);
@@ -770,32 +795,37 @@ export async function restoreNano3sRawBackup(
       const writeView = new DataView(writeCfg.buffer);
       writeView.setBigUint64(0, BigInt(writeStart), true);
       writeView.setBigUint64(8, BigInt(writeLen), true);
-      writeView.setBigUint64(16, BigInt(writeLen), true);
+      writeView.setBigUint64(16, BigInt(capacity - writeStart), true);
       writeView.setBigUint64(24, 0n, true);
       await sendKburnCmd(device, epOut, epIn, KBURN_CMD_WRITE_LBA, writeCfg);
 
+      const mergedRun = new Uint8Array(writeLen);
+      let copyPos = 0;
       for (const blk of writeBlocks) {
-        let sent = 0;
-        while (sent < blk.length) {
-          const want = Math.min(chunkStep, blk.length - sent);
-          const chunk = blk.subarray(sent, sent + want);
-          const outRes = await device.transferOut(epOut, chunk as BufferSource);
-          if (outRes.status !== "ok") {
-            throw new Error(`Chunk write failed at 0x${(writeStart + sent).toString(16)}: ${outRes.status}`);
-          }
-          sent += want;
+        mergedRun.set(blk, copyPos);
+        copyPos += blk.length;
+      }
+
+      let sent = 0;
+      while (sent < writeLen) {
+        const remaining = writeLen - sent;
+        const expected = Math.min(outChunkSize, remaining);
+        const want = Math.min(chunkStep, remaining);
+        const chunk = mergedRun.subarray(sent, sent + want);
+        const outRes = await device.transferOut(epOut, chunk as BufferSource);
+        if (outRes.status !== "ok") {
+          throw new Error(`Chunk write failed at 0x${(writeStart + sent).toString(16)}: ${outRes.status}`);
         }
+        if (want < expected && epOutMps > 0 && want % epOutMps === 0) {
+          const zlpRes = await device.transferOut(epOut, new Uint8Array(0));
+          if (zlpRes.status !== "ok") {
+            throw new Error(`USB ZLP write failed at 0x${(writeStart + sent).toString(16)}: ${zlpRes.status}`);
+          }
+        }
+        sent += want;
       }
 
-      if (!isV2 && writeLen % outChunkSize === 0) {
-        await device.transferOut(epOut, new Uint8Array(0));
-      }
-
-      const ackRes = await device.transferIn(epIn, PACKET_SIZE);
-      if (ackRes.status !== "ok" || !ackRes.data) {
-        throw new Error(`Missing WRITE_DONE ack at 0x${writeStart.toString(16)}`);
-      }
-      parseResponsePacket(ackRes.data, KBURN_CMD_WRITE_LBA);
+      await readKburnResponse(device, epIn, KBURN_CMD_WRITE_LBA);
       await kburnNop(device, epOut, epIn);
 
       writeStart = -1;

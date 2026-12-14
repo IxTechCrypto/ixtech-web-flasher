@@ -996,7 +996,7 @@ export function NerdQxPanel({ onOpenStock }: { onOpenStock?: () => void } = {}) 
             !detectedIp
               ? isStockChannel
                 ? "192.168.4.1"
-                : !wifiSsid.trim()
+                : !(seedNvs && wifiSsid.trim()) && !keepSettings
                 ? "192.168.71.1"
                 : undefined
               : undefined
