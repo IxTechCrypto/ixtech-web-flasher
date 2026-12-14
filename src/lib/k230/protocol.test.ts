@@ -140,7 +140,11 @@ describe("k230/protocol", () => {
         cmds.push(cmd);
 
         if (cmd === KBURN_CMD_NONE) {
-          replyQueue.push(makeResp(KBURN_CMD_NONE, new Uint8Array(16)));
+          // v2 loader returns data_size = 0 for KBURN_CMD_NONE; inject 1 stale packet first to verify draining
+          if (cmds.length === 1) {
+            replyQueue.push(makeResp(KBURN_CMD_DEV_PROBE, new Uint8Array(0)));
+          }
+          replyQueue.push(makeResp(KBURN_CMD_NONE, new Uint8Array(0)));
         } else if (cmd === KBURN_CMD_DEV_PROBE) {
           const p = new Uint8Array(16);
           new DataView(p.buffer).setBigUint64(0, 65536n, true);
@@ -156,7 +160,8 @@ describe("k230/protocol", () => {
           replyQueue.push(makeResp(KBURN_CMD_ERASE_LBA, new Uint8Array(0)));
         } else if (cmd === KBURN_CMD_WRITE_LBA) {
           activeWriteRemaining = Number(view.getBigUint64(6 + 8, true));
-          replyQueue.push(makeResp(KBURN_CMD_WRITE_LBA, new Uint8Array(8)));
+          // v2 loader returns data_size = 0 for KBURN_CMD_WRITE_LBA config
+          replyQueue.push(makeResp(KBURN_CMD_WRITE_LBA, new Uint8Array(0)));
         } else if (cmd === KBURN_CMD_VERIFY_SHA256) {
           const p = new Uint8Array(48);
           p.set(expectedShaBytes, 0);
