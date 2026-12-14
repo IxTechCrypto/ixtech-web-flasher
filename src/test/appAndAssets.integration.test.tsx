@@ -7,6 +7,8 @@ import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 import { Sha256 } from "../lib/crypto";
+import { sliceEsp32ImagePreservingNvs, validateMergedEsp32Image } from "../lib/esp32/partitionTable";
+import { inspectKdimg } from "../lib/k230/kdimg";
 import {
   DEFAULT_FIRMWARE_MANIFEST,
   isHtmlFallback,
@@ -428,5 +430,27 @@ describe("Real On-Disk Public Assets & Firmware Binary Integrity Audit", () => {
 
     // Ensure at least the bundled NerdQX + bitaxe-raw binaries were verified on disk
     expect(verifiedBinaries).toBeGreaterThanOrEqual(4);
+  });
+
+  it("parses real on-disk Avalon_Nano3s_04c84d3_stock.kdimg and validates all real ESP32 .bin images", async () => {
+    const stockKdimgPath = resolve(PUBLIC_DIR, "firmware/Avalon_Nano3s_04c84d3_stock.kdimg");
+    const stockBytes = new Uint8Array(readFileSync(stockKdimgPath));
+    const stockBlob = new Blob([stockBytes as BlobPart]);
+    const info = await inspectKdimg(stockBlob, "Avalon_Nano3s_04c84d3_stock.kdimg", "stock");
+    expect(info.problems).toEqual([]);
+    expect(info.warnings).toEqual([]);
+    expect(info.known?.role).toBe("stock");
+    expect(info.parts.length).toBe(10);
+
+    const nerdQxBytes = new Uint8Array(readFileSync(resolve(PUBLIC_DIR, "firmware/mujina-nerdqx-merged.bin")));
+    const nerdQxVal = validateMergedEsp32Image(nerdQxBytes);
+    expect(nerdQxVal.valid).toBe(true);
+    const sliced = sliceEsp32ImagePreservingNvs(nerdQxBytes, "nerdqx");
+    expect(sliced.length).toBe(2);
+
+    for (const binName of ["bitaxe-raw-gamma.bin", "bitaxe-raw-nerdqaxe-pp.bin", "bitaxe-raw-nerdqx.bin"]) {
+      const bytes = new Uint8Array(readFileSync(resolve(PUBLIC_DIR, `firmware/${binName}`)));
+      expect(validateMergedEsp32Image(bytes).valid).toBe(true);
+    }
   });
 });

@@ -105,6 +105,7 @@ export class AvalonBleClient {
   charFfe1: BluetoothRemoteGATTCharacteristic | null = null;
   charFfe2: BluetoothRemoteGATTCharacteristic | null = null;
   charFfe3: BluetoothRemoteGATTCharacteristic | null = null;
+  private disconnectHandler: (() => void) | null = null;
 
   get isConnected(): boolean {
     return Boolean(this.server?.connected && this.charFfe2);
@@ -131,6 +132,14 @@ export class AvalonBleClient {
     const name = this.device.name || this.device.id;
     onLog(`Device selected: ${name}`, "success");
 
+    if (this.disconnectHandler) {
+      try {
+        this.device.removeEventListener?.("gattserverdisconnected", this.disconnectHandler);
+      } catch {
+        // ignore
+      }
+    }
+    this.disconnectHandler = onDisconnect;
     this.device.addEventListener("gattserverdisconnected", onDisconnect);
 
     if (this.device.gatt?.connected) {
@@ -173,6 +182,14 @@ export class AvalonBleClient {
   }
 
   disconnect(): void {
+    if (this.device && this.disconnectHandler) {
+      try {
+        this.device.removeEventListener?.("gattserverdisconnected", this.disconnectHandler);
+      } catch {
+        // ignore
+      }
+      this.disconnectHandler = null;
+    }
     if (this.server?.connected) {
       this.server.disconnect();
     }

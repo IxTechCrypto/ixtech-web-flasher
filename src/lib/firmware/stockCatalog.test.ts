@@ -57,5 +57,24 @@ describe("stockCatalog", () => {
 
     const bad = verifyLocalFirmwareAgainstUpstream(new Uint8Array([9, 9, 9]), stableOnly[0]);
     expect(bad.status).toBe("mismatch");
+
+    const nerdQx = findStockModel("nerdaxe-nerdqx")!;
+    const nerdQxMatched = matchReleasesForModel(
+      nerdQx,
+      [
+        {
+          tag_name: "v1.1.3",
+          prerelease: false,
+          assets: [
+            {
+              name: "esp-miner-factory-NerdQX-v1.1.3.bin",
+              browser_download_url: "https://github.com/shufps/ESP-Miner-NerdQAxePlus/releases/download/v1.1.3/esp-miner-factory-NerdQX-v1.1.3.bin",
+            },
+          ],
+        },
+      ],
+      false
+    );
+    expect(nerdQxMatched[0].directCorsUrl).toBeUndefined();
   });
 });

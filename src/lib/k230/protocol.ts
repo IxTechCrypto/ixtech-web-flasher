@@ -171,7 +171,9 @@ export async function detectK230Stage(device: USBDevice): Promise<K230Stage> {
     32
   );
   if (res.status !== "ok" || !res.data) return "unknown";
-  const text = new TextDecoder("utf-8", { fatal: false }).decode(res.data.buffer);
+  const text = new TextDecoder("utf-8", { fatal: false }).decode(
+    new Uint8Array(res.data.buffer, res.data.byteOffset, res.data.byteLength)
+  );
   if (text.includes("Uboot Stage")) return "uboot";
   if (text.includes("K230")) return "brom";
   return "unknown";

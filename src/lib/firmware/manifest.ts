@@ -101,7 +101,7 @@ export const DEFAULT_FIRMWARE_MANIFEST: FirmwareManifest = {
       description:
         "Standalone Mujina firmware for NerdQX (ESP32-S3 merged 16 MB image, unpadded).",
       url: "./firmware/mujina-nerdqx-merged.bin",
-      fallbackReleaseUrl: "https://github.com/IxTechCrypto/mujina-nerdqx/releases",
+      fallbackReleaseUrl: "https://github.com/IxTechCrypto/mujina/releases",
       sha256:
         "6bf3d7832e535320af14bec71d5ec51f199d2ddd8f2b37521587cf0ec6763808",
       sizeBytes: 3068960,
@@ -136,7 +136,7 @@ export const DEFAULT_FIRMWARE_MANIFEST: FirmwareManifest = {
       description:
         "256foundation's modern 0x1209:0x6102 USB pass-through firmware replacing bitaxe-raw.",
       url: "./firmware/rhapd-bitaxe-gamma.bin",
-      fallbackReleaseUrl: "https://github.com/256foundation/rhapd/releases",
+      fallbackReleaseUrl: "https://github.com/256foundation/rhapd-bitaxe-gamma",
       flashOffset: 0x0,
       recommended: true,
     },
@@ -177,7 +177,7 @@ export const DEFAULT_FIRMWARE_MANIFEST: FirmwareManifest = {
       description:
         "256foundation's modern 0x1209:0x6102 USB pass-through firmware for NerdQAxe++.",
       url: "./firmware/rhapd-nerdqaxe-pp.bin",
-      fallbackReleaseUrl: "https://github.com/256foundation/rhapd/releases",
+      fallbackReleaseUrl: "https://github.com/256foundation/rhap",
       flashOffset: 0x0,
       recommended: true,
     },
@@ -223,7 +223,7 @@ export const DEFAULT_FIRMWARE_MANIFEST: FirmwareManifest = {
       description:
         "256foundation's modern 0x1209:0x6102 USB pass-through firmware for NerdQX.",
       url: "./firmware/rhapd-nerdqx.bin",
-      fallbackReleaseUrl: "https://github.com/256foundation/rhapd/releases",
+      fallbackReleaseUrl: "https://github.com/256foundation/rhap",
       flashOffset: 0x0,
       recommended: true,
     },

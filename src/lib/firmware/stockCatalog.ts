@@ -1,5 +1,4 @@
 import { Sha256 } from "../crypto";
-import { SHUFPS_NERDQAXE_R2_BASE_URL } from "./manifest";
 
 export type StockFamilyId = "bitaxe" | "nerdaxe" | "bitforge" | "nerdnos" | "custom";
 
@@ -348,9 +347,6 @@ export function matchReleasesForModel(
     if (!asset?.name || !asset.browser_download_url) continue;
 
     const digestMatch = (asset.digest ?? "").match(/^sha256:([0-9a-fA-F]{64})$/);
-    const directCorsUrl = model.r2Supported
-      ? `${SHUFPS_NERDQAXE_R2_BASE_URL}/${encodeURIComponent(tag)}/${encodeURIComponent(asset.name)}`
-      : undefined;
 
     matched.push({
       tag,
@@ -359,7 +355,6 @@ export function matchReleasesForModel(
       publishedAt: rel.published_at,
       assetName: asset.name,
       githubDownloadUrl: asset.browser_download_url,
-      directCorsUrl,
       releasePageUrl: rel.html_url || `${model.repoUrl}/releases/tag/${encodeURIComponent(tag)}`,
       sha256: digestMatch ? digestMatch[1].toLowerCase() : undefined,
       sizeBytes: typeof asset.size === "number" ? asset.size : undefined,
@@ -398,7 +393,6 @@ export async function fetchUpstreamStockReleases(
         prerelease: false,
         assetName,
         githubDownloadUrl: `${model.repoUrl}/releases/download/${tag}/${assetName}`,
-        directCorsUrl: `${SHUFPS_NERDQAXE_R2_BASE_URL}/${tag}/${assetName}`,
         releasePageUrl: `${model.repoUrl}/releases/tag/${tag}`,
         repo: model.repo,
       },
