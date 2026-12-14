@@ -21,7 +21,7 @@ export const KNOWN_IMAGES: KnownImageEntry[] = [
     role: "stock",
   },
   {
-    sha256: "e9f60edc914dcc94acff69c38e21f597c5d047a417d5fc045bc951f9c082a002",
+    sha256: "03894e357e90ccf3dbe4ed12a11812053e2aaf04e5135e4cc5bc604ed23522fe",
     label: "nano-mujina v5.3.1 (IxTech)",
     role: "mujina",
   },
