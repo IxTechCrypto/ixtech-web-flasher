@@ -576,11 +576,11 @@ describe("Nano 3S Flash & BLE Full Integration Suite", () => {
             updatedAt: "2026-12-12T00:00:00Z",
             entries: [
               {
-                id: "nano3s-mujina-v5.3.1",
+                id: "nano3s-mujina-v5.3.0",
                 target: "nano3s",
                 channel: "mujina",
-                version: "v5.3.1",
-                label: "nano-mujina v5.3.1 (IxTech)",
+                version: "v5.3.0",
+                label: "nano-mujina v5.3.0",
                 description: "Test mirror entry",
                 url: "./firmware/nano-mujina-v5.3.0-release.kdimg",
                 fallbackReleaseUrl:
