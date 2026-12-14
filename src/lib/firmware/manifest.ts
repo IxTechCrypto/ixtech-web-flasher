@@ -103,8 +103,8 @@ export const DEFAULT_FIRMWARE_MANIFEST: FirmwareManifest = {
       url: "./firmware/mujina-nerdqx-merged.bin",
       fallbackReleaseUrl: "https://github.com/IxTechCrypto/mujina/releases",
       sha256:
-        "6bf3d7832e535320af14bec71d5ec51f199d2ddd8f2b37521587cf0ec6763808",
-      sizeBytes: 3068960,
+        "fdc832df62c62d5ded0a82f10e013cca6678cba39f54cec20083b3d4a93c8049",
+      sizeBytes: 3067216,
       flashOffset: 0x0,
       recommended: true,
     },
