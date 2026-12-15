@@ -122,8 +122,8 @@ export default function App() {
                 <IxOsEmblem size={24} />
               </div>
               <div>
-                <div className="brand-eyebrow">Official IxTech Flasher // ixtech.xyz</div>
-                <h1 className="brand-title">ixOS Web Flasher</h1>
+                <div className="brand-eyebrow">Official IxTech Flasher · Powered by Mujina</div>
+                <h1 className="brand-title">ixOS</h1>
               </div>
             </a>
 

@@ -1,6 +1,6 @@
-/* Mujina Web Flasher — Offline Bench Flashing Service Worker */
+/* ixOS Web Flasher — Offline Bench Flashing Service Worker */
 
-const CACHE_VERSION = "mujina-flasher-v6";
+const CACHE_VERSION = "ixos-flasher-v7";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const FIRMWARE_CACHE = `${CACHE_VERSION}-firmware`;
 const MAX_CACHE_BYTES = 32 * 1024 * 1024; // 32 MiB cap so large .kdimg files don't blow storage quota
@@ -9,6 +9,7 @@ const PRECACHE_URLS = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
+  "./icons/ixtech-logo.png",
   "./icons/icon.svg",
   "./loaders/loader_spi_nand.bin",
   "./firmware/manifest.json",

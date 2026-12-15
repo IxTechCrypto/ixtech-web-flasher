@@ -1,4 +1,4 @@
-name: Deploy Mujina Web Flasher
+name: Deploy ixOS Web Flasher
 
 on:
   push:
