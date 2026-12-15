@@ -16,17 +16,28 @@ interface ArtProps {
   style?: CSSProperties;
 }
 
-export function MujinaEmblem({ size = 24 }: { size?: number }) {
+export function IxOsEmblem({ size = 24 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true">
-      <path d="M8 17h48l-4.5 7.5h-39L8 17Z" fill="var(--accent)" />
-      <rect x="14" y="28" width="36" height="5" rx="1.5" fill="currentColor" opacity="0.9" />
-      <rect x="20" y="33" width="6" height="20" rx="1.5" fill="currentColor" />
-      <rect x="38" y="33" width="6" height="20" rx="1.5" fill="currentColor" />
-      <rect x="28" y="23" width="8" height="6" rx="1" fill="var(--accent)" />
+      <path
+        d="M16 8h32l10 10v28L48 56H16L6 46V18L16 8Z"
+        stroke="var(--accent)"
+        strokeWidth="3.5"
+        fill="rgba(0, 240, 255, 0.06)"
+      />
+      <circle cx="21" cy="20" r="3.5" fill="var(--accent)" />
+      <rect x="18" y="27" width="6" height="20" rx="1.5" fill="currentColor" />
+      <path
+        d="M31 23l16 24M47 23L31 47"
+        stroke="currentColor"
+        strokeWidth="5.5"
+        strokeLinecap="round"
+      />
     </svg>
   );
 }
+
+export const MujinaEmblem = IxOsEmblem;
 
 export function NerdQxSvg({ size = 128, status = "idle" }: ArtProps) {
   const activeColor =

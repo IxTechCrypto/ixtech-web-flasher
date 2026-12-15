@@ -12,7 +12,7 @@ import { BitaxePanel } from "./components/BitaxePanel";
 import { ChamferBorder } from "./components/ChamferBorder";
 import {
   BitaxeSvg,
-  MujinaEmblem,
+  IxOsEmblem,
   Nano3sBleSvg,
   Nano3sSvg,
   NerdQxSvg,
@@ -102,7 +102,7 @@ export default function App() {
               style={{ textDecoration: "none", color: "inherit" }}
             >
               <div className="brand-mark">
-                <MujinaEmblem size={24} />
+                <IxOsEmblem size={24} />
               </div>
               <div>
                 <div className="brand-eyebrow">Official IxTech Flasher // ixtech.xyz</div>

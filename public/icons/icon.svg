@@ -68,15 +68,18 @@
     <path d="M392 368h-36l-16-16" />
   </g>
 
-  <!-- Inner silicon core / Mujina visor emblem -->
+  <!-- Inner silicon core / ixOS monogram -->
   <g filter="url(#glow)">
-    <!-- Top visor bar -->
-    <path d="M148 164h216l-20 38H168l-20-38Z" fill="url(#cyanNeon)" />
-    <!-- Mid bridge -->
-    <path d="M178 224h156v32H178v-32Z" fill="#00ff88" />
-    <!-- Twin core pillars -->
-    <path d="M196 256h42v100h-42V256Z" fill="#00f0ff" />
-    <path d="M274 256h42v100h-42V256Z" fill="#00f0ff" />
+    <!-- i pillar + node -->
+    <circle cx="192" cy="176" r="18" fill="url(#pinkAccent)" />
+    <rect x="174" y="216" width="36" height="140" rx="8" fill="url(#cyanNeon)" />
+    <!-- X blades -->
+    <path
+      d="M248 184l96 164M344 184l-96 164"
+      stroke="#00f0ff"
+      stroke-width="34"
+      stroke-linecap="round"
+    />
   </g>
 
   <!-- Flash bolt / provisioning pulse accent -->
