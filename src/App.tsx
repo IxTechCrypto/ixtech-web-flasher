@@ -10,6 +10,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BitaxePanel } from "./components/BitaxePanel";
 import { ChamferBorder } from "./components/ChamferBorder";
+import { DonateCard } from "./components/DonateCard";
 import {
   BitaxeSvg,
   IxOsEmblem,
@@ -424,6 +425,8 @@ export default function App() {
               />
             )}
           </main>
+
+          <DonateCard />
 
           <footer className="footer">
             <CheckCircle2 size={12} style={{ verticalAlign: "middle", marginRight: 6 }} />

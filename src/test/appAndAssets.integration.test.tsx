@@ -345,6 +345,41 @@ describe("App Shell Platform Matrix, Navigation & PWA Prompt", () => {
     await user.click(installBtn);
     expect(promptMock).toHaveBeenCalledTimes(1);
   });
+
+  it("renders Bitcoin donation section with QR code and copies BTC address on click", async () => {
+    const user = userEvent.setup();
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    mockPlatformEnvironment({
+      userAgent:
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+      isSecureContext: true,
+      hasSerial: true,
+      hasUsb: true,
+      hasBle: true,
+      clipboardWriteText: writeTextMock,
+    });
+
+    const { container } = render(<App />);
+    const donateSection = screen.getByRole("region", {
+      name: /Support ongoing development/i,
+    });
+    expect(donateSection.textContent).toContain(
+      "bc1q6t03vdfewwgdxgsscqrvzlg5ts2te9jhmmcajz"
+    );
+    expect(
+      container.querySelector('svg[aria-label="Bitcoin donation QR code"]')
+    ).toBeTruthy();
+
+    await user.click(
+      within(donateSection).getByRole("button", { name: /Copy BTC Address/i })
+    );
+    expect(writeTextMock).toHaveBeenCalledWith(
+      "bc1q6t03vdfewwgdxgsscqrvzlg5ts2te9jhmmcajz"
+    );
+    expect(
+      within(donateSection).getByRole("button", { name: /Copied!/i })
+    ).toBeTruthy();
+  });
 });
 
 describe("Real On-Disk Public Assets & Firmware Binary Integrity Audit", () => {
