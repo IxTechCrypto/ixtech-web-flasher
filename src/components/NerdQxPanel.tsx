@@ -160,6 +160,14 @@ export function NerdQxPanel({
   );
   const isCustomLocal = selection === CUSTOM_LOCAL_ID;
   const isMultiSeg = selection === MULTI_SEG_ID;
+
+  useEffect(() => {
+    if (!isCustomLocal && !isMultiSeg && !officialEntries.some((e) => e.id === selection)) {
+      const preferred = officialEntries.find((e) => e.recommended) ?? officialEntries[0];
+      if (preferred) setSelection(preferred.id);
+      setUnavailableInfo(null);
+    }
+  }, [isCustomLocal, isMultiSeg, officialEntries, selection]);
   const selectedEntry: FirmwareManifestEntry | undefined = useMemo(
     () =>
       !isCustomLocal && !isMultiSeg

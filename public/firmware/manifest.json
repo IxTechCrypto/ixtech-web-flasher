@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-12T00:00:00Z",
+  "updatedAt": "2026-12-15T00:00:00Z",
   "entries": [
     {
       "id": "nerdqx-mujina-esp32",
@@ -15,6 +15,20 @@
       "sizeBytes": 3069008,
       "flashOffset": 0,
       "recommended": true
+    },
+    {
+      "id": "nerdqx-ixos-v6.0.0-beta1",
+      "target": "nerdqx",
+      "channel": "mujina",
+      "version": "v6.0.0-beta1",
+      "label": "ixOS Embedded (IxTech)",
+      "description": "Prerelease ixOS Embedded v6.0.0-beta1 standalone Rust firmware for NerdQX (ESP32-S3 merged 16 MB image; BM1370 0x0C nonce partitioning, dynamic HCN, IxTech branding).",
+      "url": "./firmware/ixos-nerdqx-v6.0.0-beta1-merged.bin",
+      "fallbackReleaseUrl": "https://github.com/IxTechCrypto/mujina/releases/tag/v6.0.0-beta1",
+      "sha256": "7736fed2496f06902529c1e6f249d08b466dd008de9e767ee524564d6b488f38",
+      "sizeBytes": 2915552,
+      "flashOffset": 0,
+      "prerelease": true
     },
     {
       "id": "nerdqx-stock-esp-miner",

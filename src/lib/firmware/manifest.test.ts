@@ -244,6 +244,13 @@ describe("firmware manifest", () => {
     expect(nanoBetaEntries.some((e) => e.id === "nano3s-ixos-v6.0.0-beta1")).toBe(true);
     expect(nanoEntries.some((e) => e.prerelease)).toBe(false);
     expect(nanoEntries[0].recommended).toBe(true);
+
+    const nerdqxStable = getEntriesForTarget(DEFAULT_FIRMWARE_MANIFEST, "nerdqx");
+    expect(nerdqxStable.some((e) => e.id === "nerdqx-ixos-v6.0.0-beta1")).toBe(false);
+    const nerdqxBeta = getEntriesForTarget(DEFAULT_FIRMWARE_MANIFEST, "nerdqx", {
+      includePrereleases: true,
+    });
+    expect(nerdqxBeta.some((e) => e.id === "nerdqx-ixos-v6.0.0-beta1")).toBe(true);
   });
 
   it("loads and merges remote manifest, falling back to DEFAULT_FIRMWARE_MANIFEST when offline", async () => {

@@ -450,6 +450,14 @@ describe("Real On-Disk Public Assets & Firmware Binary Integrity Audit", () => {
     const sliced = sliceEsp32ImagePreservingNvs(nerdQxBytes, "nerdqx");
     expect(sliced.length).toBe(2);
 
+    const nerdQxBetaBytes = new Uint8Array(
+      readFileSync(resolve(PUBLIC_DIR, "firmware/ixos-nerdqx-v6.0.0-beta1-merged.bin"))
+    );
+    const nerdQxBetaVal = validateMergedEsp32Image(nerdQxBetaBytes);
+    expect(nerdQxBetaVal.valid).toBe(true);
+    const slicedBeta = sliceEsp32ImagePreservingNvs(nerdQxBetaBytes, "nerdqx");
+    expect(slicedBeta.length).toBe(2);
+
     for (const binName of ["bitaxe-raw-gamma.bin", "bitaxe-raw-nerdqaxe-pp.bin", "bitaxe-raw-nerdqx.bin"]) {
       const bytes = new Uint8Array(readFileSync(resolve(PUBLIC_DIR, `firmware/${binName}`)));
       expect(validateMergedEsp32Image(bytes).valid).toBe(true);

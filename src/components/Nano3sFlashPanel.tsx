@@ -9,7 +9,7 @@ import {
   Usb,
   Zap,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   translateHardwareError,
   type TranslatedDiagnostic,
@@ -20,7 +20,7 @@ import {
   FirmwareUnavailableError,
   getEntriesForTarget,
   loadFirmwareManifest,
-  type FirmwareManifestEntry,
+  type FirmwareManifest,
 } from "../lib/firmware/manifest";
 import { Sha256 } from "../lib/crypto";
 import { inspectKdimg, type KdimgInfo } from "../lib/k230/kdimg";
@@ -67,8 +67,13 @@ export function Nano3sFlashPanel({
   const showPrereleases = includePrereleases ?? localPrereleases;
   const setShowPrereleases = onIncludePrereleasesChange ?? setLocalPrereleases;
   const [backupSha256, setBackupSha256] = useState<string | null>(null);
-  const [manifestEntries, setManifestEntries] = useState<FirmwareManifestEntry[]>(() =>
-    getEntriesForTarget(DEFAULT_FIRMWARE_MANIFEST, "nano3s", { includePrereleases: showPrereleases })
+  const [manifest, setManifest] = useState<FirmwareManifest>(DEFAULT_FIRMWARE_MANIFEST);
+  const manifestEntries = useMemo(
+    () =>
+      getEntriesForTarget(manifest, "nano3s", {
+        includePrereleases: showPrereleases,
+      }),
+    [manifest, showPrereleases]
   );
   const [cloudLoading, setCloudLoading] = useState(false);
   const [cloudPct, setCloudPct] = useState(0);
@@ -102,8 +107,7 @@ export function Nano3sFlashPanel({
       setSelectedTag(rel.tag);
     });
     loadFirmwareManifest().then((m) => {
-      const entries = getEntriesForTarget(m, "nano3s", { includePrereleases: showPrereleases });
-      if (entries.length > 0) setManifestEntries(entries);
+      setManifest(m);
     });
   }, []);
 
