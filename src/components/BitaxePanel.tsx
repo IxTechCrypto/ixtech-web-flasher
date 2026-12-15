@@ -78,7 +78,13 @@ function triggerBlobDownload(data: Uint8Array, filename: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function BitaxePanel({ onOpenStock }: { onOpenStock?: () => void } = {}) {
+export function BitaxePanel({
+  onOpenStock,
+  includePrereleases = false,
+}: {
+  onOpenStock?: () => void;
+  includePrereleases?: boolean;
+} = {}) {
   const [model, setModel] = useState<BitaxeHardwareModel>("gamma");
   const [manifest, setManifest] = useState<FirmwareManifest>(DEFAULT_FIRMWARE_MANIFEST);
   const [selection, setSelection] = useState<string>("bitaxe-gamma-rhapd");
@@ -125,8 +131,11 @@ export function BitaxePanel({ onOpenStock }: { onOpenStock?: () => void } = {}) 
 
   const target = MODEL_TO_TARGET[model];
   const officialEntries = useMemo(
-    () => getEntriesForTarget(manifest, target).filter((e) => e.channel !== "stock"),
-    [manifest, target]
+    () =>
+      getEntriesForTarget(manifest, target, { includePrereleases }).filter(
+        (e) => e.channel !== "stock"
+      ),
+    [manifest, target, includePrereleases]
   );
   const isCustomLocal = selection === CUSTOM_LOCAL_ID;
 
@@ -493,7 +502,7 @@ export function BitaxePanel({ onOpenStock }: { onOpenStock?: () => void } = {}) 
             <option key={entry.id} value={entry.id}>
               {entry.label}
               {entry.channel === "bitaxe-raw" ? " (Bundled)" : ""}
-              {entry.recommended ? " — Recommended" : ""}
+              {entry.prerelease ? " (Beta)" : ""}{entry.recommended ? " — Recommended" : ""}
             </option>
           ))}
           <option value={CUSTOM_LOCAL_ID}>Custom local .bin file...</option>

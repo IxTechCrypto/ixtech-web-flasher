@@ -238,6 +238,11 @@ describe("firmware manifest", () => {
       "nano3s-mujina-v5.2.0",
       "nano3s-stock-04c84d3",
     ]);
+    const nanoBetaEntries = getEntriesForTarget(DEFAULT_FIRMWARE_MANIFEST, "nano3s", {
+      includePrereleases: true,
+    });
+    expect(nanoBetaEntries.some((e) => e.id === "nano3s-ixos-v6.0.0-beta1")).toBe(true);
+    expect(nanoEntries.some((e) => e.prerelease)).toBe(false);
     expect(nanoEntries[0].recommended).toBe(true);
   });
 

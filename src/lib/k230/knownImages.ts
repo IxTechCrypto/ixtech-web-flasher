@@ -21,6 +21,11 @@ export const KNOWN_IMAGES: KnownImageEntry[] = [
     role: "stock",
   },
   {
+    sha256: "914679cf9a2acc973b44dc0499169828ed55002964ea09764783579aa53186fb",
+    label: "ixOS v6.0.0-beta1 (Beta)",
+    role: "mujina",
+  },
+  {
     sha256: "7921ce00c3a9a0481f57406f29a0823a575eb46f2620fa3f53f8ae59e3f862bb",
     label: "nano-mujina v5.3.1 (IxTech)",
     role: "mujina",
@@ -112,6 +117,17 @@ export const FALLBACK_NANO3S_RELEASE: LatestNano3sRelease = {
   htmlUrl: "https://github.com/IxTechCrypto/mujina/releases/tag/v5.3.1",
   digests: [],
   releases: [
+    {
+      tag: "v6.0.0-beta1",
+      name: "ixOS v6.0.0-beta1 (Beta)",
+      prerelease: true,
+      kdimgUrl:
+        "https://github.com/IxTechCrypto/mujina/releases/download/v6.0.0-beta1/ixos-nano3s-v6.0.0-beta1-release.kdimg",
+      kdimgName: "ixos-nano3s-v6.0.0-beta1-release.kdimg",
+      sha256: "914679cf9a2acc973b44dc0499169828ed55002964ea09764783579aa53186fb",
+      sizeBytes: 129248512,
+      htmlUrl: "https://github.com/IxTechCrypto/mujina/releases/tag/v6.0.0-beta1",
+    },
     {
       tag: "v5.3.1",
       name: "Mujina v5.3.1 (IxTech)",

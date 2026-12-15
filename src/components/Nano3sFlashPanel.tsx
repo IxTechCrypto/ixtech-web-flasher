@@ -51,16 +51,24 @@ import { Nano3sSvg, type HardwareStatus } from "./HardwareArt";
 
 interface Props {
   onOpenBle: () => void;
+  includePrereleases?: boolean;
+  onIncludePrereleasesChange?: (v: boolean) => void;
 }
 
-export function Nano3sFlashPanel({ onOpenBle }: Props) {
+export function Nano3sFlashPanel({
+  onOpenBle,
+  includePrereleases,
+  onIncludePrereleasesChange,
+}: Props) {
   const [role, setRole] = useState<Nano3sImageRole>("mujina");
   const [release, setRelease] = useState<LatestNano3sRelease>(FALLBACK_NANO3S_RELEASE);
   const [selectedTag, setSelectedTag] = useState<string>(FALLBACK_NANO3S_RELEASE.tag);
-  const [showPrereleases, setShowPrereleases] = useState(false);
+  const [localPrereleases, setLocalPrereleases] = useState(false);
+  const showPrereleases = includePrereleases ?? localPrereleases;
+  const setShowPrereleases = onIncludePrereleasesChange ?? setLocalPrereleases;
   const [backupSha256, setBackupSha256] = useState<string | null>(null);
   const [manifestEntries, setManifestEntries] = useState<FirmwareManifestEntry[]>(() =>
-    getEntriesForTarget(DEFAULT_FIRMWARE_MANIFEST, "nano3s")
+    getEntriesForTarget(DEFAULT_FIRMWARE_MANIFEST, "nano3s", { includePrereleases: showPrereleases })
   );
   const [cloudLoading, setCloudLoading] = useState(false);
   const [cloudPct, setCloudPct] = useState(0);
@@ -94,7 +102,7 @@ export function Nano3sFlashPanel({ onOpenBle }: Props) {
       setSelectedTag(rel.tag);
     });
     loadFirmwareManifest().then((m) => {
-      const entries = getEntriesForTarget(m, "nano3s");
+      const entries = getEntriesForTarget(m, "nano3s", { includePrereleases: showPrereleases });
       if (entries.length > 0) setManifestEntries(entries);
     });
   }, []);

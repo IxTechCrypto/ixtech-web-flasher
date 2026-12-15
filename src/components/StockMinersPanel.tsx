@@ -73,11 +73,19 @@ function triggerBlobDownload(data: Uint8Array, filename: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function StockMinersPanel() {
+export function StockMinersPanel({
+  includePrereleases: controlledPrereleases,
+  onIncludePrereleasesChange,
+}: {
+  includePrereleases?: boolean;
+  onIncludePrereleasesChange?: (v: boolean) => void;
+} = {}) {
   const [family, setFamily] = useState<StockFamilyId>("bitaxe");
   const familyModels = useMemo(() => getModelsForFamily(family), [family]);
   const [modelId, setModelId] = useState<string>("bitaxe-gamma");
-  const [includePrereleases, setIncludePrereleases] = useState(false);
+  const [localPrereleases, setLocalPrereleases] = useState(false);
+  const includePrereleases = controlledPrereleases ?? localPrereleases;
+  const setIncludePrereleases = onIncludePrereleasesChange ?? setLocalPrereleases;
 
   const [releases, setReleases] = useState<UpstreamReleaseOption[]>([]);
   const [releasesLoading, setReleasesLoading] = useState(false);

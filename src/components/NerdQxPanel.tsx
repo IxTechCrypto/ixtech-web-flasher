@@ -78,7 +78,13 @@ function triggerBlobDownload(data: Uint8Array, filename: string): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function NerdQxPanel({ onOpenStock }: { onOpenStock?: () => void } = {}) {
+export function NerdQxPanel({
+  onOpenStock,
+  includePrereleases = false,
+}: {
+  onOpenStock?: () => void;
+  includePrereleases?: boolean;
+} = {}) {
   const [manifest, setManifest] = useState<FirmwareManifest>(DEFAULT_FIRMWARE_MANIFEST);
   const [selection, setSelection] = useState<string>("nerdqx-mujina-esp32");
   const [cachedOfficial, setCachedOfficial] = useState<{
@@ -146,8 +152,11 @@ export function NerdQxPanel({ onOpenStock }: { onOpenStock?: () => void } = {}) 
   }, []);
 
   const officialEntries = useMemo(
-    () => getEntriesForTarget(manifest, "nerdqx").filter((e) => e.channel !== "stock"),
-    [manifest]
+    () =>
+      getEntriesForTarget(manifest, "nerdqx", { includePrereleases }).filter(
+        (e) => e.channel !== "stock"
+      ),
+    [manifest, includePrereleases]
   );
   const isCustomLocal = selection === CUSTOM_LOCAL_ID;
   const isMultiSeg = selection === MULTI_SEG_ID;
@@ -664,7 +673,7 @@ export function NerdQxPanel({ onOpenStock }: { onOpenStock?: () => void } = {}) 
         >
           {officialEntries.map((entry) => (
             <option key={entry.id} value={entry.id}>
-              {entry.label} ({entry.version}){entry.recommended ? " — Recommended" : ""}
+              {entry.label} ({entry.version}){entry.prerelease ? " (Beta)" : ""}{entry.recommended ? " — Recommended" : ""}
             </option>
           ))}
           <option value={CUSTOM_LOCAL_ID}>Custom local .bin file...</option>

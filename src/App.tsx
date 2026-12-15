@@ -36,6 +36,23 @@ export default function App() {
   const platform = useMemo(() => analyzePlatform(), []);
   const [tab, setTab] = useState<FlasherTab>(platform.recommendedTab);
   const [showCaps, setShowCaps] = useState(false);
+  const [includePrereleases, setIncludePrereleases] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem("ixos-include-prereleases") === "true";
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        "ixos-include-prereleases",
+        includePrereleases ? "true" : "false"
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [includePrereleases]);
   const [copiedLink, setCopiedLink] = useState(false);
   const [canInstall, setCanInstall] = useState(false);
   const [pwaStatus, setPwaStatus] = useState<PwaStatus>({
@@ -147,6 +164,17 @@ export default function App() {
                   <span>Install Offline App</span>
                 </button>
               )}
+
+              <button
+                type="button"
+                className="status-pill-btn"
+                aria-pressed={includePrereleases}
+                onClick={() => setIncludePrereleases((v) => !v)}
+                title="Show beta and prerelease firmware builds"
+              >
+                <span className={`status-dot ${includePrereleases ? "warn" : ""}`} style={!includePrereleases ? { opacity: 0.4 } : undefined} />
+                <span>{includePrereleases ? "Beta: ON" : "Beta: OFF"}</span>
+              </button>
 
               <div className="status-popover-wrap">
                 <button
@@ -370,12 +398,31 @@ export default function App() {
 
           <main key={tab} className="optic-switch">
             {tab === "nano3s-flash" && (
-              <Nano3sFlashPanel onOpenBle={() => setTab("nano3s-ble")} />
+              <Nano3sFlashPanel
+                onOpenBle={() => setTab("nano3s-ble")}
+                includePrereleases={includePrereleases}
+                onIncludePrereleasesChange={setIncludePrereleases}
+              />
             )}
             {tab === "nano3s-ble" && <Nano3sBlePanel />}
-            {tab === "bitaxe" && <BitaxePanel onOpenStock={() => setTab("stock")} />}
-            {tab === "nerdqx" && <NerdQxPanel onOpenStock={() => setTab("stock")} />}
-            {tab === "stock" && <StockMinersPanel />}
+            {tab === "bitaxe" && (
+              <BitaxePanel
+                onOpenStock={() => setTab("stock")}
+                includePrereleases={includePrereleases}
+              />
+            )}
+            {tab === "nerdqx" && (
+              <NerdQxPanel
+                onOpenStock={() => setTab("stock")}
+                includePrereleases={includePrereleases}
+              />
+            )}
+            {tab === "stock" && (
+              <StockMinersPanel
+                includePrereleases={includePrereleases}
+                onIncludePrereleasesChange={setIncludePrereleases}
+              />
+            )}
           </main>
 
           <footer className="footer">
