@@ -1,6 +1,6 @@
 /* ixOS Web Flasher — Offline Bench Flashing Service Worker */
 
-const CACHE_VERSION = "ixos-flasher-v7";
+const CACHE_VERSION = "ixos-flasher-v8";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const FIRMWARE_CACHE = `${CACHE_VERSION}-firmware`;
 const MAX_CACHE_BYTES = 32 * 1024 * 1024; // 32 MiB cap so large .kdimg files don't blow storage quota
