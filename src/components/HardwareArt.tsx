@@ -18,22 +18,12 @@ interface ArtProps {
 
 export function IxOsEmblem({ size = 24 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" fill="none" aria-hidden="true">
-      <path
-        d="M16 8h32l10 10v28L48 56H16L6 46V18L16 8Z"
-        stroke="var(--accent)"
-        strokeWidth="3.5"
-        fill="rgba(0, 240, 255, 0.06)"
-      />
-      <circle cx="21" cy="20" r="3.5" fill="var(--accent)" />
-      <rect x="18" y="27" width="6" height="20" rx="1.5" fill="currentColor" />
-      <path
-        d="M31 23l16 24M47 23L31 47"
-        stroke="currentColor"
-        strokeWidth="5.5"
-        strokeLinecap="round"
-      />
-    </svg>
+    <img
+      src="./icons/ixtech-logo.png"
+      alt="IxTech"
+      height={size}
+      style={{ height: size, width: "auto", display: "block", objectFit: "contain" }}
+    />
   );
 }
 
