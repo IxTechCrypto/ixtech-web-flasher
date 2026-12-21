@@ -194,6 +194,10 @@ export function BitaxePanel({
         setProgress(pct);
         setProgressLabel(`Downloading ${selectedEntry.label} (${pct}%)`);
       });
+      trackEvent("firmware_download", {
+        target: "hosted",
+        version: selectedEntry.version ?? selectedChannel,
+      });
       const fileName = selectedEntry.url?.split("/").pop() ?? `${selectedEntry.id}.bin`;
       setCachedOfficial({ entryId: selectedEntry.id, name: fileName, data: bytes });
       appendLog(

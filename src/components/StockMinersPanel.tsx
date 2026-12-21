@@ -216,6 +216,10 @@ export function StockMinersPanel({
       setProgress(100);
       setProgressLabel("Verified & Ready");
       appendLog(`Downloaded ${activeRelease.assetName} (${(data.length / (1024 * 1024)).toFixed(2)} MiB).`);
+      trackEvent("firmware_download", {
+        target: "stock",
+        version: selectedTag || activeModel?.id || "stock",
+      });
     } catch (err) {
       setDiag(translateHardwareError(err, "esp32-serial"));
       appendLog(`ERROR: ${(err as Error).message}`);
@@ -608,6 +612,12 @@ export function StockMinersPanel({
                 href={activeRelease.githubDownloadUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() =>
+                  trackEvent("firmware_download", {
+                    target: "stock",
+                    version: selectedTag || activeModel?.id || "stock",
+                  })
+                }
               >
                 <ExternalLink size={13} /> Download from GitHub
               </a>

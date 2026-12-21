@@ -6,6 +6,7 @@ export interface Env {
 
 const VALID_EVENTS = new Set([
   "page_view",
+  "firmware_download",
   "flash_complete",
   "flash_error",
   "ble_wifi_complete",

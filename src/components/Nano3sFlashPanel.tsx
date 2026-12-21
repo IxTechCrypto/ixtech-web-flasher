@@ -217,6 +217,10 @@ export function Nano3sFlashPanel({
     appendLog(`Fetching ${activeCloudEntry.label} from ${activeCloudEntry.url ?? "manifest"}...`);
     try {
       const bytes = await fetchFirmwareBinary(activeCloudEntry, (pct) => setCloudPct(pct));
+      trackEvent("firmware_download", {
+        target: "nano3s",
+        version: role === "stock" ? "stock" : activeCloudEntry.version,
+      });
       const urlParts = (activeCloudEntry.url ?? "").split("/");
       const rawName = urlParts[urlParts.length - 1] || `${activeCloudEntry.id}.kdimg`;
       const fileName = rawName.endsWith(".kdimg") ? rawName : `${rawName}.kdimg`;
@@ -632,6 +636,12 @@ export function Nano3sFlashPanel({
               href={selectedRelease?.kdimgUrl ?? release.kdimgUrl ?? "#"}
               target="_blank"
               rel="noreferrer"
+              onClick={() =>
+                trackEvent("firmware_download", {
+                  target: "nano3s",
+                  version: selectedRelease?.tag ?? release.tag,
+                })
+              }
             >
               <Download size={14} />
               Get {selectedRelease?.tag ?? release.tag} .kdimg
@@ -654,6 +664,12 @@ export function Nano3sFlashPanel({
               className="btn btn-sm"
               href="./firmware/Avalon_Nano3s_04c84d3_stock.kdimg"
               download="Avalon_Nano3s_04c84d3_stock.kdimg"
+              onClick={() =>
+                trackEvent("firmware_download", {
+                  target: "nano3s",
+                  version: "stock",
+                })
+              }
             >
               <Download size={14} />
               Download .kdimg

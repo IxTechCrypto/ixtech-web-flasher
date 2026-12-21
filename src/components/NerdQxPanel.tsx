@@ -242,6 +242,10 @@ export function NerdQxPanel({
         setProgress(pct);
         setProgressLabel(`Downloading ${selectedEntry.label} (${pct}%)`);
       });
+      trackEvent("firmware_download", {
+        target: "nerdqx",
+        version: isStockChannel ? "stock" : selectedEntry.version ?? "embedded",
+      });
       const fileName = selectedEntry.url?.split("/").pop() ?? `${selectedEntry.id}.bin`;
       setCachedOfficial({ entryId: selectedEntry.id, name: fileName, data: bytes });
       appendLog(

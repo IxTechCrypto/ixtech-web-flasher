@@ -9,6 +9,7 @@
 
 export type CounterEvent =
   | "page_view"
+  | "firmware_download"
   | "flash_complete"
   | "flash_error"
   | "ble_wifi_complete";
