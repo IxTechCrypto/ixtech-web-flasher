@@ -9,6 +9,7 @@ import {
   translateHardwareError,
   type TranslatedDiagnostic,
 } from "../lib/diagnostics/errorTranslator";
+import { trackEvent } from "../lib/telemetry/counter";
 import { CommandDeck } from "./CommandDeck";
 import { DiagnosticCard } from "./DiagnosticCard";
 import { Nano3sBleSvg, type HardwareStatus } from "./HardwareArt";
@@ -142,6 +143,7 @@ export function Nano3sBlePanel() {
               setAssignedIp(st.ip);
               setStatusDetail(null);
               appendLog(`Wi-Fi connected! Assigned IP: ${st.ip}`, "success");
+              trackEvent("ble_wifi_complete", { target: "nano3s-ble" });
               return;
             }
             sawConnectedNoIp = true;

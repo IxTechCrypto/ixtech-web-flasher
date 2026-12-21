@@ -90,7 +90,7 @@ export class FirmwareChecksumError extends Error {
 
 export const DEFAULT_FIRMWARE_MANIFEST: FirmwareManifest = {
   version: 1,
-  updatedAt: "2026-12-15T00:00:00Z",
+  updatedAt: "2026-12-16T00:00:00Z",
   entries: [
     // NerdQX (standalone)
     {
@@ -108,6 +108,23 @@ export const DEFAULT_FIRMWARE_MANIFEST: FirmwareManifest = {
       sizeBytes: 3069008,
       flashOffset: 0x0,
       recommended: true,
+    },
+    {
+      id: "nerdqx-ixos-v6.0.0-beta2",
+      target: "nerdqx",
+      channel: "mujina",
+      version: "v6.0.0-beta2",
+      label: "ixOS Embedded (IxTech)",
+      description:
+        "Prerelease ixOS Embedded v6.0.0-beta2 standalone Rust firmware for NerdQX (ESP32-S3 merged 16 MB image; Wi-Fi OTA, Auto/Manual dual-fan controls, IxTech branding).",
+      url: "./firmware/ixos-nerdqx-v6.0.0-beta2-merged.bin",
+      fallbackReleaseUrl:
+        "https://github.com/IxTechCrypto/mujina/releases/tag/v6.0.0-beta2",
+      sha256:
+        "bd859df26e2d3d9adad7a62337342bba17a6e4b50df283dcd6132eb85b589c90",
+      sizeBytes: 2939168,
+      flashOffset: 0x0,
+      prerelease: true,
     },
     {
       id: "nerdqx-ixos-v6.0.0-beta1",

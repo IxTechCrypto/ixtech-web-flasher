@@ -30,6 +30,7 @@ import {
   subscribeInstallPrompt,
   type PwaStatus,
 } from "./lib/pwa/registerSw";
+import { trackEvent } from "./lib/telemetry/counter";
 
 export type FlasherTab = "nano3s-flash" | "nano3s-ble" | "bitaxe" | "nerdqx" | "stock";
 
@@ -62,8 +63,13 @@ export default function App() {
     isInstalledPwa: false,
   });
   const triggerInstallRef = useRef<(() => Promise<boolean>) | null>(null);
+  const trackedPageViewRef = useRef(false);
 
   useEffect(() => {
+    if (!trackedPageViewRef.current) {
+      trackedPageViewRef.current = true;
+      trackEvent("page_view");
+    }
     registerPwaServiceWorker((next) => {
       setPwaStatus(next);
     });

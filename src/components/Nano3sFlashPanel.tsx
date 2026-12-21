@@ -23,6 +23,7 @@ import {
   type FirmwareManifest,
 } from "../lib/firmware/manifest";
 import { Sha256 } from "../lib/crypto";
+import { trackEvent } from "../lib/telemetry/counter";
 import { inspectKdimg, type KdimgInfo } from "../lib/k230/kdimg";
 import {
   CANAAN_STOCK_04C84D3_SHA256,
@@ -278,6 +279,10 @@ export function Nano3sFlashPanel({
     setFlashPct(100);
     setFlashLabel("Complete");
     setFlashDone(true);
+    trackEvent("flash_complete", {
+      target: "nano3s",
+      version: role === "stock" ? "stock" : selectedTag || "custom",
+    });
   };
 
   const connectAndFlash = async () => {
@@ -326,6 +331,10 @@ export function Nano3sFlashPanel({
     } catch (err) {
       setDiag(translateHardwareError(err, "k230-webusb"));
       appendLog(`ERROR: ${(err as Error).message}`);
+      trackEvent("flash_error", {
+        target: "nano3s",
+        version: role === "stock" ? "stock" : selectedTag || "custom",
+      });
     } finally {
       setIsBusy(false);
     }
@@ -349,6 +358,10 @@ export function Nano3sFlashPanel({
     } catch (err) {
       setDiag(translateHardwareError(err, "k230-webusb"));
       appendLog(`ERROR: ${(err as Error).message}`);
+      trackEvent("flash_error", {
+        target: "nano3s",
+        version: role === "stock" ? "stock" : selectedTag || "custom",
+      });
     } finally {
       setIsBusy(false);
     }

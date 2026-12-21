@@ -10,6 +10,7 @@ import {
   translateHardwareError,
   type TranslatedDiagnostic,
 } from "../lib/diagnostics/errorTranslator";
+import { trackEvent } from "../lib/telemetry/counter";
 import {
   classifyUsbIdentity,
   detectAsic,
@@ -347,9 +348,17 @@ export function BitaxePanel({
       setProgress(100);
       setProgressLabel("Complete");
       setFlashDone(true);
+      trackEvent("flash_complete", {
+        target: "hosted",
+        version: isCustomLocal ? "custom" : selectedEntry?.version ?? selectedChannel,
+      });
     } catch (err) {
       setDiag(translateHardwareError(err, "esp32-serial"));
       appendLog(`ERROR: ${(err as Error).message}`);
+      trackEvent("flash_error", {
+        target: "hosted",
+        version: isCustomLocal ? "custom" : selectedEntry?.version ?? selectedChannel,
+      });
     } finally {
       setIsBusy(false);
     }

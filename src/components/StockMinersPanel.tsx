@@ -16,6 +16,7 @@ import {
   translateHardwareError,
   type TranslatedDiagnostic,
 } from "../lib/diagnostics/errorTranslator";
+import { trackEvent } from "../lib/telemetry/counter";
 import {
   classifyUsbIdentity,
   ESP32_USB_FILTERS,
@@ -323,9 +324,17 @@ export function StockMinersPanel({
       setFlashDone(true);
       setProgress(100);
       setProgressLabel("Flash Complete");
+      trackEvent("flash_complete", {
+        target: "stock",
+        version: selectedTag || activeModel?.id || "custom",
+      });
     } catch (err) {
       setDiag(translateHardwareError(err, "esp32-serial"));
       appendLog(`ERROR: ${(err as Error).message}`);
+      trackEvent("flash_error", {
+        target: "stock",
+        version: selectedTag || activeModel?.id || "custom",
+      });
     } finally {
       setIsBusy(false);
     }

@@ -13,6 +13,7 @@ import {
   translateHardwareError,
   type TranslatedDiagnostic,
 } from "../lib/diagnostics/errorTranslator";
+import { trackEvent } from "../lib/telemetry/counter";
 import {
   classifyUsbIdentity,
   detectAsic,
@@ -386,8 +387,24 @@ export function NerdQxPanel({
       setProgress(100);
       setProgressLabel("Complete");
       setFlashDone(true);
+      trackEvent("flash_complete", {
+        target: "nerdqx",
+        version: isCustomLocal
+          ? "custom"
+          : isStockChannel
+          ? "stock"
+          : selectedEntry?.version ?? "embedded",
+      });
     } catch (err) {
       setDiag(translateHardwareError(err, "esp32-serial"));
+      trackEvent("flash_error", {
+        target: "nerdqx",
+        version: isCustomLocal
+          ? "custom"
+          : isStockChannel
+          ? "stock"
+          : selectedEntry?.version ?? "embedded",
+      });
       appendLog(`ERROR: ${(err as Error).message}`);
     } finally {
       setIsBusy(false);

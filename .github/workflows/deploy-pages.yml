@@ -41,6 +41,8 @@ jobs:
         run: npm test
 
       - name: Build production bundle
+        env:
+          VITE_STATS_ENDPOINT: https://ixos-flash-stats.ixtech-xyz.workers.dev
         run: npm run build
 
       - name: Upload Pages artifact

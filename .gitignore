@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-bins/
+.wrangler/
 public/firmware/*.kdimg
 !public/firmware/Avalon_Nano3s_04c84d3_stock.kdimg
 *.local

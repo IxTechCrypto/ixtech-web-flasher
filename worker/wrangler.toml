@@ -1,0 +1,16 @@
+name = "ixos-flash-stats"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+[vars]
+ALLOWED_ORIGINS = "https://flash.ixtech.xyz,http://localhost:5179,http://localhost:4179"
+
+# Create the KV namespace with:
+#   wrangler kv namespace create STATS_KV
+# Then replace the id below with the output value.
+[[kv_namespaces]]
+binding = "STATS_KV"
+id = "3f32ef0541374d7f92fdf5665c142526"
+
+# Optional custom domain (recommended for first-party requests):
+# routes = [{ pattern = "flash-stats.ixtech.xyz", custom_domain = true }]
