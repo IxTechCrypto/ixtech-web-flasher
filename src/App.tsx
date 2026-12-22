@@ -38,6 +38,8 @@ export default function App() {
   const platform = useMemo(() => analyzePlatform(), []);
   const [tab, setTab] = useState<FlasherTab>(platform.recommendedTab);
   const [showCaps, setShowCaps] = useState(false);
+  const [popoverAlignLeft, setPopoverAlignLeft] = useState(false);
+  const statusBtnRef = useRef<HTMLButtonElement | null>(null);
   const [includePrereleases, setIncludePrereleases] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem("ixos-include-prereleases") === "true";
@@ -95,6 +97,17 @@ export default function App() {
     await triggerInstallRef.current();
   };
 
+  const handleToggleCaps = () => {
+    setShowCaps((prev) => {
+      const next = !prev;
+      if (next && statusBtnRef.current) {
+        const rect = statusBtnRef.current.getBoundingClientRect();
+        setPopoverAlignLeft(rect.right < 296);
+      }
+      return next;
+    });
+  };
+
   const handleShellPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const target = (e.target as HTMLElement | null)?.closest<HTMLElement>(
       ".command-deck, .step-card, .rail-card, .hw-tab"
@@ -118,143 +131,155 @@ export default function App() {
       <div className="visor-scene">
         <div className="app-container">
           <header className="topbar">
-            <a
-              className="brand"
-              href="https://ixtech.xyz/?utm_source=flasher&utm_medium=brand"
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ textDecoration: "none", color: "inherit" }}
-            >
-              <div className="brand-mark">
-                <IxOsEmblem size={24} />
-              </div>
-              <div>
-                <div className="brand-eyebrow">Official IxTech Flasher · Powered by Mujina</div>
-                <h1 className="brand-title">ixOS</h1>
-              </div>
-            </a>
-
-            <div className="topbar-actions">
-              <nav className="topbar-links" aria-label="IxTech ecosystem">
-                <a
-                  className="topbar-link"
-                  href="https://ixtech.xyz/?utm_source=flasher&utm_medium=topbar"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  IxTech Shop
-                </a>
-                <a
-                  className="topbar-link"
-                  href="https://stats.ixtech-pool.xyz/?utm_source=flasher&utm_medium=topbar"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  IxTech Pool
-                </a>
-                <a
-                  className="topbar-link"
-                  href="https://github.com/IxTechCrypto/mujina"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  GitHub
-                </a>
-              </nav>
-              {canInstall && !pwaStatus.isInstalledPwa && (
-                <button
-                  type="button"
-                  className="status-pill-btn install-pill-btn"
-                  onClick={handleInstallClick}
-                >
-                  <Download size={14} />
-                  <span>Install Offline App</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                className="status-pill-btn"
-                aria-pressed={includePrereleases}
-                onClick={() => setIncludePrereleases((v) => !v)}
-                title="Show beta and prerelease firmware builds"
+            <div className="topbar-main">
+              <a
+                className="brand"
+                href="https://ixtech.xyz/?utm_source=flasher&utm_medium=brand"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ textDecoration: "none", color: "inherit" }}
               >
-                <span className={`status-dot ${includePrereleases ? "warn" : ""}`} style={!includePrereleases ? { opacity: 0.4 } : undefined} />
-                <span>{includePrereleases ? "Beta: ON" : "Beta: OFF"}</span>
-              </button>
+                <div className="brand-mark">
+                  <IxOsEmblem size={24} />
+                </div>
+                <div>
+                  <div className="brand-eyebrow">Official IxTech Flasher · Powered by Mujina</div>
+                  <h1 className="brand-title">ixOS</h1>
+                </div>
+              </a>
 
-              <div className="status-popover-wrap">
+              <div className="topbar-actions">
+                {canInstall && !pwaStatus.isInstalledPwa && (
+                  <button
+                    type="button"
+                    className="status-pill-btn install-pill-btn"
+                    onClick={handleInstallClick}
+                  >
+                    <Download size={14} />
+                    <span>Install Offline App</span>
+                  </button>
+                )}
+
                 <button
                   type="button"
                   className="status-pill-btn"
-                  onClick={() => setShowCaps((s) => !s)}
-                  aria-expanded={showCaps}
+                  aria-pressed={includePrereleases}
+                  onClick={() => setIncludePrereleases((v) => !v)}
+                  title="Show beta and prerelease firmware builds"
                 >
-                  <span className={`status-dot ${allReady || showAndroidReadyBanner ? "" : "warn"}`} />
-                  <span>
-                    {allReady
-                      ? "Browser Ready"
-                      : showAndroidReadyBanner
-                      ? "Android Ready"
-                      : "Limited Browser APIs"}
-                  </span>
-                  <ChevronDown size={14} />
+                  <span className={`status-dot ${includePrereleases ? "warn" : ""}`} style={!includePrereleases ? { opacity: 0.4 } : undefined} />
+                  <span>{includePrereleases ? "Beta: ON" : "Beta: OFF"}</span>
                 </button>
 
-                {showCaps && (
-                  <div className="status-popover">
-                    <div className="status-row">
-                      <span>OS Detected</span>
-                      <span style={{ color: "var(--text)" }}>{platform.os}</span>
+                <div className="status-popover-wrap">
+                  <button
+                    ref={statusBtnRef}
+                    type="button"
+                    className="status-pill-btn"
+                    onClick={handleToggleCaps}
+                    aria-expanded={showCaps}
+                  >
+                    <span className={`status-dot ${allReady || showAndroidReadyBanner ? "" : "warn"}`} />
+                    <span>
+                      {allReady
+                        ? "Browser Ready"
+                        : showAndroidReadyBanner
+                        ? "Android Ready"
+                        : "Limited Browser APIs"}
+                    </span>
+                    <ChevronDown size={14} />
+                  </button>
+
+                  {showCaps && (
+                    <div className={`status-popover ${popoverAlignLeft ? "align-left" : ""}`}>
+                      <div className="status-row">
+                        <span>OS Detected</span>
+                        <span style={{ color: "var(--text)" }}>{platform.os}</span>
+                      </div>
+                      <div className="status-row">
+                        <span>Secure Context</span>
+                        <span style={{ color: platform.isSecure ? "var(--green-bright)" : "var(--red)" }}>
+                          {platform.isSecure ? "OK" : "Missing"}
+                        </span>
+                      </div>
+                      <div className="status-row">
+                        <span>Web Serial (ESP32)</span>
+                        <span style={{ color: platform.hasSerial ? "var(--green-bright)" : "var(--red)" }}>
+                          {platform.hasSerial ? "OK" : "Missing"}
+                        </span>
+                      </div>
+                      <div className="status-row">
+                        <span>WebUSB (Nano 3S)</span>
+                        <span style={{ color: platform.hasUsb ? "var(--green-bright)" : "var(--red)" }}>
+                          {platform.hasUsb ? "OK" : "Missing"}
+                        </span>
+                      </div>
+                      <div className="status-row">
+                        <span>Web Bluetooth (Wi-Fi)</span>
+                        <span style={{ color: platform.hasBle ? "var(--green-bright)" : "var(--red)" }}>
+                          {platform.hasBle ? "OK" : "Missing"}
+                        </span>
+                      </div>
+                      <div className="status-row">
+                        <span>PWA Offline Ready</span>
+                        <span
+                          style={{
+                            color: pwaStatus.offlineReady
+                              ? "var(--green-bright)"
+                              : pwaStatus.updateAvailable
+                              ? "var(--amber)"
+                              : "var(--text-secondary)",
+                          }}
+                        >
+                          {pwaStatus.updateAvailable
+                            ? "Update Ready"
+                            : pwaStatus.offlineReady
+                            ? pwaStatus.isInstalledPwa
+                              ? "Installed"
+                              : "Cached"
+                            : "Online Only"}
+                        </span>
+                      </div>
                     </div>
-                    <div className="status-row">
-                      <span>Secure Context</span>
-                      <span style={{ color: platform.isSecure ? "var(--green-bright)" : "var(--red)" }}>
-                        {platform.isSecure ? "OK" : "Missing"}
-                      </span>
-                    </div>
-                    <div className="status-row">
-                      <span>Web Serial (ESP32)</span>
-                      <span style={{ color: platform.hasSerial ? "var(--green-bright)" : "var(--red)" }}>
-                        {platform.hasSerial ? "OK" : "Missing"}
-                      </span>
-                    </div>
-                    <div className="status-row">
-                      <span>WebUSB (Nano 3S)</span>
-                      <span style={{ color: platform.hasUsb ? "var(--green-bright)" : "var(--red)" }}>
-                        {platform.hasUsb ? "OK" : "Missing"}
-                      </span>
-                    </div>
-                    <div className="status-row">
-                      <span>Web Bluetooth (Wi-Fi)</span>
-                      <span style={{ color: platform.hasBle ? "var(--green-bright)" : "var(--red)" }}>
-                        {platform.hasBle ? "OK" : "Missing"}
-                      </span>
-                    </div>
-                    <div className="status-row">
-                      <span>PWA Offline Ready</span>
-                      <span
-                        style={{
-                          color: pwaStatus.offlineReady
-                            ? "var(--green-bright)"
-                            : pwaStatus.updateAvailable
-                            ? "var(--amber)"
-                            : "var(--text-secondary)",
-                        }}
-                      >
-                        {pwaStatus.updateAvailable
-                          ? "Update Ready"
-                          : pwaStatus.offlineReady
-                          ? pwaStatus.isInstalledPwa
-                            ? "Installed"
-                            : "Cached"
-                          : "Online Only"}
-                      </span>
-                    </div>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             </div>
+
+            <nav className="topbar-links" aria-label="IxTech ecosystem">
+              <a
+                className="topbar-link"
+                href="https://ixtech.xyz/?utm_source=flasher&utm_medium=topbar"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                IxTech Shop
+              </a>
+              <a
+                className="topbar-link"
+                href="https://ixtech.xyz/products/repair-services?utm_source=flasher&utm_medium=topbar&utm_campaign=miner_repairs"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Miner Repairs
+              </a>
+              <a
+                className="topbar-link"
+                href="https://stats.ixtech-pool.xyz/?utm_source=flasher&utm_medium=topbar"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                IxTech Pool
+              </a>
+              <a
+                className="topbar-link"
+                href="https://github.com/IxTechCrypto/mujina"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                GitHub
+              </a>
+            </nav>
           </header>
 
           {!allReady &&

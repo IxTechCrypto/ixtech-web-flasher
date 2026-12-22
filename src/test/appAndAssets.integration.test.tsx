@@ -149,6 +149,21 @@ describe("App Shell Platform Matrix, Navigation & PWA Prompt", () => {
     const statusBtn = screen.getByRole("button", { name: /Browser Ready/i });
     expect(statusBtn).toBeTruthy();
 
+    const ecosystemNav = screen.getByRole("navigation", { name: /IxTech ecosystem/i });
+    const navLinks = within(ecosystemNav).getAllByRole("link");
+    expect(navLinks.map((a) => a.textContent)).toEqual([
+      "IxTech Shop",
+      "Miner Repairs",
+      "IxTech Pool",
+      "GitHub",
+    ]);
+    const repairsLink = within(ecosystemNav).getByRole("link", { name: "Miner Repairs" });
+    expect(repairsLink.getAttribute("href")).toBe(
+      "https://ixtech.xyz/products/repair-services?utm_source=flasher&utm_medium=topbar&utm_campaign=miner_repairs"
+    );
+    expect(repairsLink.getAttribute("target")).toBe("_blank");
+    expect(repairsLink.getAttribute("rel")).toBe("noopener noreferrer");
+
     // Verify Embedded Mode vs. Hosted Mode badge & interactive comparison tooltip
     const embeddedModePill = screen.getByRole("button", { name: /Embedded Mode/i });
     expect(embeddedModePill).toBeTruthy();
