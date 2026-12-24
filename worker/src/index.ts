@@ -20,12 +20,26 @@ const VALID_TARGETS = new Set([
   "stock",
 ]);
 
+const VALID_REASONS = new Set([
+  "zadig-winusb",
+  "serial-port-busy",
+  "picker-cancelled",
+  "esp32-bootloader-sync",
+  "insecure-context",
+  "usb-claim-failed",
+  "ble-gatt-disconnected",
+  "device-not-in-burn-mode",
+  "protocol-or-verify-error",
+  "generic",
+]);
+
 const VERSION_PATTERN = /^[a-zA-Z0-9._-]{1,32}$/;
 
 interface DayBucket {
   events: Record<string, number>;
   targets: Record<string, number>;
   versions: Record<string, number>;
+  reasons?: Record<string, number>;
 }
 
 function getAllowedOrigins(env: Env): Set<string> {
@@ -99,7 +113,7 @@ async function handleEvent(request: Request, env: Env): Promise<Response> {
     return new Response("Invalid payload", { status: 400, headers });
   }
 
-  const { event, target, version } = body as Record<string, unknown>;
+  const { event, target, version, reason } = body as Record<string, unknown>;
   if (typeof event !== "string" || !VALID_EVENTS.has(event)) {
     return new Response("Invalid event", { status: 400, headers });
   }
@@ -120,12 +134,21 @@ async function handleEvent(request: Request, env: Env): Promise<Response> {
     cleanVersion = version;
   }
 
+  let cleanReason: string | undefined;
+  if (reason !== undefined) {
+    if (typeof reason !== "string" || !VALID_REASONS.has(reason)) {
+      return new Response("Invalid reason", { status: 400, headers });
+    }
+    cleanReason = reason;
+  }
+
   // Zero IP, User-Agent, or cookie storage — only aggregate daily counters.
   const key = utcDayKey();
   const existing = (await env.STATS_KV.get<DayBucket>(key, "json")) ?? {
     events: {},
     targets: {},
     versions: {},
+    reasons: {},
   };
 
   bump(existing.events, event);
@@ -134,6 +157,13 @@ async function handleEvent(request: Request, env: Env): Promise<Response> {
   }
   if (cleanVersion && cleanTarget) {
     bump(existing.versions, `${event}:${cleanTarget}:${cleanVersion}`);
+  }
+  if (cleanReason) {
+    if (!existing.reasons) existing.reasons = {};
+    bump(
+      existing.reasons,
+      cleanTarget ? `${event}:${cleanTarget}:${cleanReason}` : `${event}:${cleanReason}`
+    );
   }
 
   await env.STATS_KV.put(key, JSON.stringify(existing));
@@ -166,7 +196,7 @@ async function handleStats(request: Request, env: Env): Promise<Response> {
     .sort()
     .slice(-days);
 
-  const totals: DayBucket = { events: {}, targets: {}, versions: {} };
+  const totals: DayBucket = { events: {}, targets: {}, versions: {}, reasons: {} };
   const daily: Record<string, DayBucket> = {};
 
   for (const key of sortedKeys) {
@@ -177,6 +207,7 @@ async function handleStats(request: Request, env: Env): Promise<Response> {
     mergeCounts(totals.events, bucket.events);
     mergeCounts(totals.targets, bucket.targets);
     mergeCounts(totals.versions, bucket.versions);
+    mergeCounts(totals.reasons!, bucket.reasons);
   }
 
   return new Response(

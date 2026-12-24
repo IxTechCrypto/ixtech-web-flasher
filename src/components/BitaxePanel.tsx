@@ -357,11 +357,13 @@ export function BitaxePanel({
         version: isCustomLocal ? "custom" : selectedEntry?.version ?? selectedChannel,
       });
     } catch (err) {
-      setDiag(translateHardwareError(err, "esp32-serial"));
+      const translated = translateHardwareError(err, "esp32-serial");
+      setDiag(translated);
       appendLog(`ERROR: ${(err as Error).message}`);
       trackEvent("flash_error", {
         target: "hosted",
         version: isCustomLocal ? "custom" : selectedEntry?.version ?? selectedChannel,
+        reason: translated.code,
       });
     } finally {
       setIsBusy(false);

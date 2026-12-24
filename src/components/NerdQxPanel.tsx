@@ -400,7 +400,8 @@ export function NerdQxPanel({
           : selectedEntry?.version ?? "embedded",
       });
     } catch (err) {
-      setDiag(translateHardwareError(err, "esp32-serial"));
+      const translated = translateHardwareError(err, "esp32-serial");
+      setDiag(translated);
       trackEvent("flash_error", {
         target: "nerdqx",
         version: isCustomLocal
@@ -408,6 +409,7 @@ export function NerdQxPanel({
           : isStockChannel
           ? "stock"
           : selectedEntry?.version ?? "embedded",
+        reason: translated.code,
       });
       appendLog(`ERROR: ${(err as Error).message}`);
     } finally {

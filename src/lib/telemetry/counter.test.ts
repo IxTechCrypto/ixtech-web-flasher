@@ -58,4 +58,24 @@ describe("trackEvent", () => {
       trackEvent("flash_error", { target: "nerdqx" }, "https://flash-stats.ixtech.xyz")
     ).not.toThrow();
   });
+
+  it("includes sanitized reason codes when provided", () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(null, { status: 204 }));
+
+    trackEvent(
+      "flash_error",
+      { target: "nano3s", version: "v5.3.1", reason: "zadig-winusb" },
+      "https://flash-stats.ixtech.xyz"
+    );
+
+    const [, init] = fetchSpy.mock.calls[0];
+    expect(JSON.parse(String(init?.body))).toEqual({
+      event: "flash_error",
+      target: "nano3s",
+      version: "v5.3.1",
+      reason: "zadig-winusb",
+    });
+  });
 });

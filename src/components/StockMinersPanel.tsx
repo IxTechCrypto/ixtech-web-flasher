@@ -333,11 +333,13 @@ export function StockMinersPanel({
         version: selectedTag || activeModel?.id || "custom",
       });
     } catch (err) {
-      setDiag(translateHardwareError(err, "esp32-serial"));
+      const translated = translateHardwareError(err, "esp32-serial");
+      setDiag(translated);
       appendLog(`ERROR: ${(err as Error).message}`);
       trackEvent("flash_error", {
         target: "stock",
         version: selectedTag || activeModel?.id || "custom",
+        reason: translated.code,
       });
     } finally {
       setIsBusy(false);

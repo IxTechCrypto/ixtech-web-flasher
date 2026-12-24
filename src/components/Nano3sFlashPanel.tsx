@@ -333,11 +333,13 @@ export function Nano3sFlashPanel({
       }
       await runUbootFlash(ubootDev);
     } catch (err) {
-      setDiag(translateHardwareError(err, "k230-webusb"));
+      const translated = translateHardwareError(err, "k230-webusb");
+      setDiag(translated);
       appendLog(`ERROR: ${(err as Error).message}`);
       trackEvent("flash_error", {
         target: "nano3s",
         version: role === "stock" ? "stock" : selectedTag || "custom",
+        reason: translated.code,
       });
     } finally {
       setIsBusy(false);
@@ -360,11 +362,13 @@ export function Nano3sFlashPanel({
       }
       await runUbootFlash(device);
     } catch (err) {
-      setDiag(translateHardwareError(err, "k230-webusb"));
+      const translated = translateHardwareError(err, "k230-webusb");
+      setDiag(translated);
       appendLog(`ERROR: ${(err as Error).message}`);
       trackEvent("flash_error", {
         target: "nano3s",
         version: role === "stock" ? "stock" : selectedTag || "custom",
+        reason: translated.code,
       });
     } finally {
       setIsBusy(false);

@@ -25,14 +25,23 @@ export interface CounterPayload {
   event: CounterEvent;
   target?: CounterTarget;
   version?: string;
+  reason?: string;
 }
 
 const VERSION_PATTERN = /^[a-zA-Z0-9._-]{1,32}$/;
+const REASON_PATTERN = /^[a-z0-9-]{1,40}$/;
 
 export function sanitizeVersionTag(raw?: string | null): string | undefined {
   if (!raw) return undefined;
   const cleaned = raw.trim().replace(/[^a-zA-Z0-9._-]/g, "").slice(0, 32);
   if (!cleaned || !VERSION_PATTERN.test(cleaned)) return undefined;
+  return cleaned;
+}
+
+export function sanitizeReasonCode(raw?: string | null): string | undefined {
+  if (!raw) return undefined;
+  const cleaned = raw.trim().toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40);
+  if (!cleaned || !REASON_PATTERN.test(cleaned)) return undefined;
   return cleaned;
 }
 
@@ -43,7 +52,7 @@ export function getStatsEndpoint(): string {
 
 export function trackEvent(
   event: CounterEvent,
-  details?: { target?: CounterTarget; version?: string | null },
+  details?: { target?: CounterTarget; version?: string | null; reason?: string | null },
   endpointOverride?: string
 ): void {
   const baseUrl = (endpointOverride ?? getStatsEndpoint()).replace(/\/+$/, "");
@@ -53,6 +62,8 @@ export function trackEvent(
   if (details?.target) payload.target = details.target;
   const version = sanitizeVersionTag(details?.version);
   if (version) payload.version = version;
+  const reason = sanitizeReasonCode(details?.reason);
+  if (reason) payload.reason = reason;
 
   try {
     if (typeof fetch !== "function") return;
